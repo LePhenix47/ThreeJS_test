@@ -1,6 +1,6 @@
-import flightHelmet from "./flight-helmet";
+import damagedHelmet from "./damaged-helmet/damaged-helmet";
 
-const models = [flightHelmet] as const;
+const models = [damagedHelmet] as const;
 export type ModelNames = (typeof models)[number]["name"];
 
 export default models;
