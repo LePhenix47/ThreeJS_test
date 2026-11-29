@@ -3,6 +3,7 @@ import Experience from "@modules/webgl/Experience/Experience";
 import type { Destroyable, Updatable } from "@utils/types/lifecycle.type";
 import type { LabelHandle } from "@components/Label/Label";
 import { remap } from "@/utils/numbers/range";
+import RaycasterManager from "./RaycasterManager";
 
 type LabelEntry = {
   position: THREE.Vector3;
@@ -17,12 +18,20 @@ class LabelManager implements Updatable, Destroyable {
   // * Property to avoid recreating a new vec3 instance on each frame
   private readonly screenPosition = new THREE.Vector3();
 
+  // ? Occlusion check only, never assigned onEnter/onLeave/onClick — reused across every
+  // ? label each frame since each check is a fresh, self-contained ray cast
+  private readonly raycasterManager = new RaycasterManager();
+
   private get camera() {
     return this.experience.camera.instance;
   }
 
   private get sizes() {
     return this.experience.sizes;
+  }
+
+  private get scene() {
+    return this.experience.scene;
   }
 
   constructor() {
@@ -50,7 +59,7 @@ class LabelManager implements Updatable, Destroyable {
       this.screenPosition.project(this.camera);
 
       // ? z > 1 means the point sits behind the near plane, not actually visible
-      const visible: boolean = this.screenPosition.z < 1;
+      const visible: boolean = this.isUnoccluded(position);
 
       // * Clip position
       const x: number = remap({
@@ -67,6 +76,30 @@ class LabelManager implements Updatable, Destroyable {
 
       handle.setScreenPosition(x, y, visible);
     }
+  }
+
+  /** Casts a ray from the camera through the label's own screen position and checks whether anything in the scene sits closer than the label itself. */
+  private isUnoccluded(position: THREE.Vector3): boolean {
+    this.raycasterManager.updatePointer(
+      this.screenPosition.x,
+      this.screenPosition.y,
+    );
+
+    const intersection = this.raycasterManager.checkIntersections(
+      this.scene.children,
+      this.camera,
+    );
+    if (!intersection) return true;
+
+    /*
+    ? If there's an intersection, we need to know if the label is in front of the 
+    ? i
+    */
+    const distanceToLabelSquared: number =
+      this.camera.position.distanceToSquared(position);
+    const distanceToIntersectionSquared: number = intersection.distance ** 2;
+
+    return distanceToLabelSquared < distanceToIntersectionSquared;
   }
 
   public destroy(): void {
