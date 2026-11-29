@@ -34,8 +34,8 @@ class World implements Updatable, Destroyable {
   private readonly experience: Experience | null;
   public environment?: Environment;
   public loadingPlaneBackdrop: LoadingPlaneBackdrop;
-
   public damagedHelmet?: DamagedHelmet;
+
   private axisHelper: THREE.AxesHelper;
   private gridHelper: THREE.GridHelper;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
@@ -59,12 +59,20 @@ class World implements Updatable, Destroyable {
   private get camera() {
     return this.experience!.camera;
   }
+  private get resources() {
+    return this.experience!.resources;
+  }
 
   constructor() {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    this.environment = new Environment();
+    this.resources.on("textures-loaded", () => {
+      this.environment = new Environment();
+
+      this.damagedHelmet = new DamagedHelmet();
+    });
+
     this.setHelpers();
 
     if (this.debug?.isActive) {
