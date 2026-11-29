@@ -9,14 +9,15 @@ export type LabelHandle = {
 type LabelProps = {
   ref?: React.Ref<LabelHandle>;
   children: React.ReactNode;
+  nthLabel: number;
 };
 
-function Label({ ref, children }: LabelProps): JSX.Element {
-  const elementRef = useRef<HTMLParagraphElement>(null);
+function Label({ ref, children, nthLabel }: LabelProps): JSX.Element {
+  const elementRef = useRef<HTMLElement>(null);
 
   useImperativeHandle(ref, () => ({
     setScreenPosition: (x, y, visible) => {
-      const element: HTMLParagraphElement | null = elementRef.current;
+      const element: HTMLElement | null = elementRef.current;
       if (!element) return;
 
       element.style.setProperty("--_x", `${x}px`);
@@ -27,9 +28,15 @@ function Label({ ref, children }: LabelProps): JSX.Element {
   }));
 
   return (
-    <p ref={elementRef} className="label label--hidden">
-      {children}
-    </p>
+    <figure ref={elementRef} className="label label--hidden">
+      {/* {
+        React.Children.map(child, ()=>{
+
+        })
+      } */}
+      <span className="label__marker square">{nthLabel}</span>
+      <figcaption className="label__caption">{children}</figcaption>
+    </figure>
   );
 }
 

@@ -95,7 +95,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
     <>
       <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
 
-      {labels.map(({ id, text }) => (
+      {labels.map(({ id, text }, i: number) => (
         <Label
           key={id}
           ref={(handle) => {
@@ -108,6 +108,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
               labelHandle.delete(id);
             };
           }}
+          nthLabel={i + 1}
         >
           {text}
         </Label>

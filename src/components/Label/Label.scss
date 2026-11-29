@@ -8,18 +8,38 @@
 
   translate: var(--_x, 0px) var(--_y, 0px);
 
-  background-color: black;
-
-  padding-block: 5px;
-  padding-inline: 10px;
-
-  border-radius: 100vmax;
-
   scale: 1;
 
   transition: scale 250ms ease-in-out;
 
   &--hidden {
-    scale: 0
+    scale: 0;
+  }
+
+  &__marker {
+    display: flex;
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+
+    font-variant-numeric: tabular-nums slashed-zero;
+
+    --_inner-size: 1lh;
+    --_padding: 5px;
+
+    --_size: calc(var(--_inner-size) + var(--_padding));
+    padding: var(--_padding);
+
+    border-radius: 50%;
+    background-color: black;
+  }
+
+  &__caption {
+    background-color: black;
+
+    padding-block: 5px;
+    padding-inline: 10px;
+
+    border-radius: 100vmax;
   }
 }
