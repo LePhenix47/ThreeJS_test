@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PerspectiveProjectionMatrix } from "@/utils/enums/matrices";
 
 // ? CSS's Y axis points down, WebGL's points up.
 const NEGATE_Y = new THREE.Vector3(1, -1, 1);
@@ -6,13 +7,14 @@ const MATRIX_EPSILON = 1e-10;
 
 /**
  * Focal length in CSS px that makes `perspective(fov)` match a perspective camera's real
- * FOV/aspect at the given viewport height. `elements[5]` is the projection matrix's Y-scale term.
+ * FOV/aspect at the given viewport height. `clipY_byY` is the projection matrix's Y-scale term.
  */
-export function getCssPerspective(
+export function toCssPerspective(
   camera: THREE.PerspectiveCamera,
   viewportHeight: number,
 ): number {
-  return camera.projectionMatrix.elements[5] * (viewportHeight / 2);
+  const { elements } = camera.projectionMatrix;
+  return elements[PerspectiveProjectionMatrix.clipY_byY] * (viewportHeight / 2);
 }
 
 /**
@@ -20,7 +22,7 @@ export function getCssPerspective(
  * through `camera` — the same math `CSS3DRenderer` uses (world matrix + camera inverse, with
  * the Y-axis sign flips CSS vs WebGL need), folded into one matrix for a single element.
  */
-export function getCssObjectTransform(
+export function toCssObjectTransform(
   object: THREE.Object3D,
   camera: THREE.PerspectiveCamera,
   viewport: { width: number; height: number },
@@ -28,7 +30,7 @@ export function getCssObjectTransform(
   const { width, height } = viewport;
   const widthHalf = width / 2;
   const heightHalf = height / 2;
-  const fov = getCssPerspective(camera, height);
+  const fov = toCssPerspective(camera, height);
 
   // ? Pre-multiplying by a Y-flip scale matrix negates the camera matrix's whole Y row
   // ? (including its Y position) — flips view-space Y to match CSS's downward Y axis.

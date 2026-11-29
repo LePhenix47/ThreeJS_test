@@ -4,8 +4,8 @@ import Experience, {
   Updatable,
 } from "@modules/webgl/Experience/Experience";
 import {
-  getCssObjectTransform,
-  getCssPerspective,
+  toCssObjectTransform,
+  toCssPerspective,
 } from "@/utils/three/css-object-transform";
 import { MeshEntity } from "./types/mesh-entity";
 
@@ -35,7 +35,7 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     labelScale: 0.01,
     // ? Sits just in front of the box's own front face (half its depth out), not above it —
     // ? avoids z-fighting with the box's own geometry while still reading as "on" the plate.
-    labelSurfaceGap: 0.01,
+    labelSurfaceGap: 0.001,
   } as const;
 
   private readonly experience: Experience;
@@ -106,7 +106,14 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     const shape = new THREE.Shape();
     shape.moveTo(-halfWidth + radius, -halfHeight);
     shape.lineTo(halfWidth - radius, -halfHeight);
-    shape.absarc(halfWidth - radius, 0, radius, -Math.PI / 2, Math.PI / 2, false);
+    shape.absarc(
+      halfWidth - radius,
+      0,
+      radius,
+      -Math.PI / 2,
+      Math.PI / 2,
+      false,
+    );
     shape.lineTo(-halfWidth + radius, halfHeight);
     shape.absarc(
       -halfWidth + radius,
@@ -188,9 +195,9 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     const { instance: cameraInstance } = this.camera;
     const { width, height } = this.sizes;
 
-    this.syncPerspective(getCssPerspective(cameraInstance, height));
+    this.syncPerspective(toCssPerspective(cameraInstance, height));
 
-    this.labelElement.style.transform = getCssObjectTransform(
+    this.labelElement.style.transform = toCssObjectTransform(
       this.labelAnchor,
       cameraInstance,
       { width, height },
