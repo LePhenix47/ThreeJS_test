@@ -5,7 +5,7 @@ import { GltfEntity } from "./types/gltf-entity";
 
 class DamagedHelmet extends GltfEntity implements Destroyable {
   public static readonly CONFIG = {
-    scale: 2,
+    scale: 2.5,
     rotationYDeg: 90,
   } as const;
 
