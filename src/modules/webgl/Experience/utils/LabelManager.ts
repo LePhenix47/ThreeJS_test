@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import Experience from "@modules/webgl/Experience/Experience";
-import type { Updatable } from "@utils/types/lifecycle.type";
+import type { Destroyable, Updatable } from "@utils/types/lifecycle.type";
 import type { LabelHandle } from "@components/Label/Label";
 import { remap } from "@/utils/numbers/range";
 
@@ -10,7 +10,7 @@ type LabelEntry = {
 };
 
 /** Projects registered Object3D world positions to screen space every frame and drives each label's imperative handle directly, no React state involved. */
-class LabelManager implements Updatable {
+class LabelManager implements Updatable, Destroyable {
   private readonly experience: Experience;
   private readonly labels = new Map<string, LabelEntry>();
   private readonly screenPosition = new THREE.Vector3();
@@ -65,6 +65,10 @@ class LabelManager implements Updatable {
 
       handle.setScreenPosition(x, y, visible);
     }
+  }
+
+  public destroy(): void {
+    this.labels.clear();
   }
 }
 
