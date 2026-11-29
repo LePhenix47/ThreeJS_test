@@ -4,13 +4,17 @@
   position: fixed;
   top: 0;
   left: 0;
-  pointer-events: none;
+
 
   translate: var(--_x, 0px) var(--_y, 0px);
 
   scale: 1;
 
   transition: scale 250ms ease-in-out;
+
+  &:hover>.label__caption {
+    opacity: 1;
+  }
 
   &--hidden {
     scale: 0;
@@ -32,14 +36,39 @@
 
     border-radius: 50%;
     background-color: black;
+
+    user-select: none;
+
+
   }
 
   &__caption {
+    opacity: 0;
+    transition: opacity 250ms ease-in-out;
+
+    container-type: size;
+    container-name: figcaption;
+  }
+
+
+  &__caption-text {
+    width: fit-content;
+    border-radius: 100vmax;
+
+
+    margin-top: 4px;
+
     background-color: black;
 
     padding-block: 5px;
     padding-inline: 10px;
 
-    border-radius: 100vmax;
+  }
+
+  @container figcaption (height > 1lh) {
+    .label__caption-text {
+      background-color: red;
+
+    }
   }
 }

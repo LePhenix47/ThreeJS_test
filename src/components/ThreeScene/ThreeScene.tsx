@@ -21,6 +21,12 @@ type LabelData = {
 // TODO: real positions/text once the labeled points on DamagedHelmet are known
 const labels: LabelData[] = [
   { id: "visor", position: new THREE.Vector3(1.55, 0.3, -0.6), text: "Visor" },
+  {
+    id: "cooling",
+    position: new THREE.Vector3(0.5, 0.8, -1.6),
+    text: "Cooling system",
+  },
+  { id: "light", position: new THREE.Vector3(1.55, 0.6, 1.2), text: "Light" },
 ];
 
 type ThreeSceneProps = {

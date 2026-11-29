@@ -35,7 +35,9 @@ function Label({ ref, children, nthLabel }: LabelProps): JSX.Element {
         })
       } */}
       <span className="label__marker square">{nthLabel}</span>
-      <figcaption className="label__caption">{children}</figcaption>
+      <figcaption className="label__caption">
+        <p className="label__caption-text">{children}</p>
+      </figcaption>
     </figure>
   );
 }
