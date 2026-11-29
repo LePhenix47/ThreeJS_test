@@ -1,10 +1,21 @@
 import * as THREE from "three";
-import { CSS3DObject } from "three/examples/jsm/Addons.js";
-import Experience, { Destroyable } from "@modules/webgl/Experience/Experience";
+import Experience, {
+  Destroyable,
+  Updatable,
+} from "@modules/webgl/Experience/Experience";
+import {
+  getCssObjectTransform,
+  getCssPerspective,
+} from "@/utils/three/css-object-transform";
 import { MeshEntity } from "./types/mesh-entity";
 
-/** Oblong box floating above the helmet. Carries a CSS3DObject-wrapped HTML label as a child, so the label inherits the box's full world matrix (position, rotation, perspective distortion) with no manual sync. */
-class NameTag extends MeshEntity implements Destroyable {
+/**
+ * Oblong box floating above the helmet, with an HTML label kept in sync via `css-object-transform`
+ * (a hand-rolled `transform: matrix3d(...)`, same technique `CSS3DRenderer` uses internally) —
+ * applied directly to the real label element, no extra wrapper divs, no `pointer-events`
+ * lockout, since nothing reparents the element out of React's tree.
+ */
+class NameTag extends MeshEntity implements Destroyable, Updatable {
   public static readonly CONFIG = {
     size: {
       width: 0.6,
@@ -19,8 +30,8 @@ class NameTag extends MeshEntity implements Destroyable {
     },
     color: "#ffffff",
     segments: 8,
-    // ? CSS3DObject elements are 1 world-unit = 1 CSS px with no built-in scale conversion —
-    // ? without shrinking it down, a ~150px-wide label would dwarf a box this size.
+    // ? The label element's own CSS px size is read as world units before the camera/perspective
+    // ? transform is applied — without scaling it down, a ~150px-wide label is a 150-unit object.
     labelScale: 0.01,
     // ? Sits just in front of the box's own front face (half its depth out), not above it —
     // ? avoids z-fighting with the box's own geometry while still reading as "on" the plate.
@@ -31,10 +42,26 @@ class NameTag extends MeshEntity implements Destroyable {
   protected geometry: THREE.ExtrudeGeometry;
   protected material: THREE.MeshStandardMaterial;
   protected mesh: THREE.Mesh;
-  private labelObject: CSS3DObject | null = null;
+  // ? Never added to the scene for rendering — a transform-only child of `mesh` so Three's own
+  // ? updateMatrixWorld() keeps its world matrix in sync, same as a CSS3DObject child would.
+  private readonly labelAnchor: THREE.Object3D;
+  private labelElement: HTMLElement | null = null;
+  private lastAppliedFov: number | null = null;
 
   private get scene() {
     return this.experience.scene;
+  }
+
+  private get camera() {
+    return this.experience.camera;
+  }
+
+  private get sizes() {
+    return this.experience.sizes;
+  }
+
+  private get canvas() {
+    return this.experience.canvas;
   }
 
   constructor() {
@@ -46,6 +73,9 @@ class NameTag extends MeshEntity implements Destroyable {
     this.setMaterial();
     this.setMesh();
     this.scene.add(this.mesh);
+
+    this.labelAnchor = this.createLabelAnchor();
+    this.mesh.add(this.labelAnchor);
 
     console.log("NameTag");
   }
@@ -117,19 +147,23 @@ class NameTag extends MeshEntity implements Destroyable {
     this.mesh = mesh;
   }
 
-  /** Wraps `element` in a CSS3DObject and parents it to the box, so it inherits the box's world matrix every frame via CSSRenderer. */
-  public attachLabel(element: HTMLElement): void {
+  private createLabelAnchor(): THREE.Object3D {
     const { labelScale, labelSurfaceGap } = NameTag.CONFIG;
     const { depth } = NameTag.CONFIG.size;
 
+    const anchor = new THREE.Object3D();
+    anchor.scale.setScalar(labelScale);
+    anchor.position.z = depth / 2 + labelSurfaceGap;
+
+    return anchor;
+  }
+
+  /** Stores the label element and resizes the box's face to match its rendered footprint. */
+  public attachLabel(element: HTMLElement): void {
+    const { labelScale } = NameTag.CONFIG;
+
     this.matchGeometryToLabel(element, labelScale);
-
-    const labelObject = new CSS3DObject(element);
-    labelObject.scale.setScalar(labelScale);
-    labelObject.position.z = depth / 2 + labelSurfaceGap;
-    this.mesh.add(labelObject);
-
-    this.labelObject = labelObject;
+    this.labelElement = element;
   }
 
   /** Resizes the box's face to the label's actual rendered footprint, so the box reads as a backing plate sized to the label instead of a mismatched prop underneath it. */
@@ -148,8 +182,35 @@ class NameTag extends MeshEntity implements Destroyable {
     this.geometry = geometry;
   }
 
+  public update(): void {
+    if (!this.labelElement) return;
+
+    const { instance: cameraInstance } = this.camera;
+    const { width, height } = this.sizes;
+
+    this.syncPerspective(getCssPerspective(cameraInstance, height));
+
+    this.labelElement.style.transform = getCssObjectTransform(
+      this.labelAnchor,
+      cameraInstance,
+      { width, height },
+    );
+  }
+
+  /** Only touches the DOM when the derived focal length actually changed (camera fov / resize), not every frame. */
+  private syncPerspective(fov: number): void {
+    if (this.lastAppliedFov === fov) return;
+
+    const container = this.canvas.parentElement;
+    if (!container) return;
+
+    container.style.perspective = `${fov}px`;
+    this.lastAppliedFov = fov;
+  }
+
   public destroy(): void {
-    this.labelObject?.element.remove();
+    const container = this.canvas.parentElement;
+    if (container) container.style.perspective = "";
 
     this.geometry.dispose();
     this.material.dispose();

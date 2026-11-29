@@ -225,7 +225,9 @@ class World implements Updatable, Destroyable {
     this.guiRegistry?.dispose();
   }
 
-  public update(): void {}
+  public update(): void {
+    this.nameTag.update();
+  }
 
   public destroy(): void {
     this.environment?.destroy();

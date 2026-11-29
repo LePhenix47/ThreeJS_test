@@ -12,9 +12,9 @@ type NameTagLabelProps = {
 };
 
 /**
- * Renders the owner-name text. `CSS3DObject` later reparents this element into its own
- * tracking div and drives `transform` on it directly, so no screen-position handle here —
- * only a way to hand the raw node over, once, after mount.
+ * Renders the owner-name text. `NameTag` drives `transform: matrix3d(...)` on this element
+ * directly every frame (not a screen-position setter) — stays exactly where React put it in
+ * the DOM, only a way to hand the raw node over, once, after mount.
  */
 function NameTagLabel({ ref, children }: NameTagLabelProps): JSX.Element {
   const elementRef = useRef<HTMLParagraphElement>(null);

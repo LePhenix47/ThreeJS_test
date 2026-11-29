@@ -1,7 +1,6 @@
 import World from "@modules/webgl/World/World";
 import Camera from "./three/Camera";
 import Renderer from "./three/Renderer";
-import CSSRenderer from "./three/CSSRenderer";
 import Sizes from "./utils/Sizes";
 import Time from "./utils/Time";
 import GlobalUniforms from "./utils/GlobalUniforms";
@@ -47,7 +46,6 @@ class Experience implements Resizable, Updatable, Destroyable {
   public camera: Camera;
 
   public renderer: Renderer;
-  public css3dRenderer: CSSRenderer;
 
   public world: World;
 
@@ -102,7 +100,6 @@ class Experience implements Resizable, Updatable, Destroyable {
 
     // ? Render
     this.renderer = new Renderer();
-    this.css3dRenderer = new CSSRenderer();
 
     // ? World
     this.world = new World();
@@ -117,7 +114,6 @@ class Experience implements Resizable, Updatable, Destroyable {
     // * In order to avoid race conditions OR order of operations issues
     this.camera.resize();
     this.renderer.resize();
-    this.css3dRenderer.resize();
     this.globalUniforms.resize();
   };
 
@@ -128,7 +124,6 @@ class Experience implements Resizable, Updatable, Destroyable {
 
       this.camera.update();
       this.renderer.update();
-      this.css3dRenderer.update();
       this.world.update();
 
       // ? Must run after renderer.update(): that render() call is what refreshes
@@ -162,7 +157,6 @@ class Experience implements Resizable, Updatable, Destroyable {
     this.time.destroy();
     this.camera.destroy();
     this.renderer.destroy();
-    this.css3dRenderer.destroy();
     this.world.destroy();
     this.labelManager.destroy();
 
