@@ -67,6 +67,8 @@ class World implements Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
+    this.loadingPlaneBackdrop = new LoadingPlaneBackdrop();
+
     this.resources.on("textures-loaded", () => {
       this.environment = new Environment();
 
