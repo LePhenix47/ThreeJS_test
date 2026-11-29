@@ -46,6 +46,8 @@ class DamagedHelmet extends GltfEntity implements Destroyable {
       child.receiveShadow = true;
     });
 
+    helmetScene.name = "DamagedHelmet";
+
     this.model = helmetScene;
   }
 
