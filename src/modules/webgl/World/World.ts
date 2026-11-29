@@ -6,7 +6,6 @@ import Environment from "./Environment";
 import DamagedHelmet from "./DamagedHelmet";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import FlightHelmet from "./FlightHelmet";
 import LoadingPlaneBackdrop from "./LoadingPlaneBackdrop";
 
 type WorldState = {
