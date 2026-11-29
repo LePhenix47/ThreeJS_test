@@ -9,6 +9,19 @@ import Experience from "@modules/webgl/Experience/Experience";
 
 import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
+import Label from "@components/Label/Label";
+import type { LabelHandle } from "@components/Label/Label";
+
+type LabelData = {
+  id: string;
+  position: THREE.Vector3;
+  text: string;
+};
+
+// TODO: real positions/text once the labeled points on DamagedHelmet are known
+const labels: LabelData[] = [
+  { id: "visor", position: new THREE.Vector3(1.55, 0.3, -0.6), text: "Visor" },
+];
 
 type ThreeSceneProps = {
   className?: string;
@@ -16,6 +29,7 @@ type ThreeSceneProps = {
 
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelHandles = useRef(new Map<string, LabelHandle>());
 
   function createLoadingManager(): THREE.LoadingManager {
     const { setLoading, setProgress } = useLoadingStore.getState().actions;
@@ -59,6 +73,13 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       sources: [...textures, ...models],
     });
 
+    for (const { id, position } of labels) {
+      const handle = labelHandles.current.get(id);
+      if (!handle) continue;
+
+      experience.labelManager.register(id, position, handle);
+    }
+
     return () => {
       experience.destroy();
     };
@@ -71,7 +92,25 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
   }, [setupThreeScene]);
 
   return (
-    <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
+    <>
+      <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
+
+      {labels.map(({ id, text }) => (
+        <Label
+          key={id}
+          ref={(handle) => {
+            if (!handle) return;
+
+            labelHandles.current.set(id, handle);
+            return () => {
+              labelHandles.current.delete(id);
+            };
+          }}
+        >
+          {text}
+        </Label>
+      ))}
+    </>
   );
 }
 
