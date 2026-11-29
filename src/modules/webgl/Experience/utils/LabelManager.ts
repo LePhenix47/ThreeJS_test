@@ -58,7 +58,6 @@ class LabelManager implements Updatable, Destroyable {
       this.screenPosition.copy(position);
       this.screenPosition.project(this.camera.instance);
 
-      // ? z > 1 means the point sits behind the near plane, not actually visible
       const visible: boolean = this.isUnoccluded(position);
 
       // * Clip position
@@ -88,6 +87,7 @@ class LabelManager implements Updatable, Destroyable {
     const intersection = this.raycasterManager.checkIntersections(
       this.scene.children,
       this.camera.instance,
+      true,
     );
     if (!intersection) return true;
 
