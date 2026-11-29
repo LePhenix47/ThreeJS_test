@@ -34,6 +34,14 @@ class LabelManager implements Updatable, Destroyable {
     return this.experience.scene;
   }
 
+  private get resources() {
+    return this.experience.resources;
+  }
+
+  private get world() {
+    return this.experience.world;
+  }
+
   constructor() {
     if (!Experience.instance) throw new Error("Experience instance not found");
     this.experience = Experience.instance;
@@ -52,6 +60,14 @@ class LabelManager implements Updatable, Destroyable {
   };
 
   public update(): void {
+    // ? Skip entirely until resources finish loading, leaving every label in its default
+    // ? hidden state instead of showing up over content that isn't actually ready yet
+    if (
+      !this.resources.allLoaded ||
+      !this.world.loadingPlaneBackdrop.revealAnimationFinished
+    )
+      return;
+
     const { width, height } = this.sizes;
 
     for (const { position, handle } of this.labels.values()) {

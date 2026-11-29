@@ -35,6 +35,10 @@ class LoadingPlaneBackdrop extends MeshEntity implements Destroyable {
     uProgressPercent: 0,
   };
 
+  public get revealAnimationFinished(): boolean {
+    return this.material.uniforms.uProgressPercent.value === 1;
+  }
+
   private get scene() {
     return this.experience.scene;
   }
