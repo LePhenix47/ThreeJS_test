@@ -1,0 +1,14 @@
+@use "../../sass/utils/" as *;
+
+.label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+
+  translate: var(--_x, 0px) var(--_y, 0px);
+
+  &--hidden {
+    display: none;
+  }
+}
