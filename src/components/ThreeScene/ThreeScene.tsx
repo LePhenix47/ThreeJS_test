@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as THREE from "three";
 
@@ -101,9 +101,11 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
           ref={(handle) => {
             if (!handle) return;
 
-            labelHandles.current.set(id, handle);
+            const labelHandle: Map<string, LabelHandle> = labelHandles.current;
+
+            labelHandle.set(id, handle);
             return () => {
-              labelHandles.current.delete(id);
+              labelHandle.delete(id);
             };
           }}
         >
