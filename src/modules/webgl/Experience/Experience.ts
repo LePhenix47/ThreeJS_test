@@ -4,6 +4,7 @@ import Renderer from "./three/Renderer";
 import Sizes from "./utils/Sizes";
 import Time from "./utils/Time";
 import GlobalUniforms from "./utils/GlobalUniforms";
+import LabelManager from "./utils/LabelManager";
 
 import GUI from "lil-gui";
 import * as THREE from "three";
@@ -47,6 +48,8 @@ class Experience implements Resizable, Updatable, Destroyable {
   public renderer: Renderer;
 
   public world: World;
+
+  public labelManager: LabelManager;
 
   constructor({
     canvas,
@@ -100,6 +103,9 @@ class Experience implements Resizable, Updatable, Destroyable {
 
     // ? World
     this.world = new World();
+
+    // ? Label manager (HTML labels tracking Object3D positions)
+    this.labelManager = new LabelManager();
   }
 
   public resize = (): void => {
@@ -119,6 +125,10 @@ class Experience implements Resizable, Updatable, Destroyable {
       this.camera.update();
       this.renderer.update();
       this.world.update();
+
+      // ? Must run after renderer.update(): that render() call is what refreshes
+      // ? camera.matrixWorldInverse for this frame, which label projection reads
+      this.labelManager.update();
     } catch (error) {
       console.error(error);
       console.error("Tick has been stopped due to an error");
@@ -148,6 +158,7 @@ class Experience implements Resizable, Updatable, Destroyable {
     this.camera.destroy();
     this.renderer.destroy();
     this.world.destroy();
+    this.labelManager.destroy();
 
     /**
      *
