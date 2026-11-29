@@ -8,7 +8,18 @@
 
   translate: var(--_x, 0px) var(--_y, 0px);
 
+  background-color: black;
+
+  padding-block: 5px;
+  padding-inline: 10px;
+
+  border-radius: 100vmax;
+
+  scale: 1;
+
+  transition: scale 250ms ease-in-out;
+
   &--hidden {
-    display: none;
+    scale: 0
   }
 }
