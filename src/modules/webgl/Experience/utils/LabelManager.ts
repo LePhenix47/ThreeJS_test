@@ -5,11 +5,11 @@ import type { LabelHandle } from "@components/Label/Label";
 import { remap } from "@/utils/numbers/range";
 
 type LabelEntry = {
-  object3D: THREE.Object3D;
+  position: THREE.Vector3;
   handle: LabelHandle;
 };
 
-/** Projects registered Object3D world positions to screen space every frame and drives each label's imperative handle directly, no React state involved. */
+/** Projects registered static world positions to screen space every frame and drives each label's imperative handle directly, no React state involved. */
 class LabelManager implements Updatable, Destroyable {
   private readonly experience: Experience;
   private readonly labels = new Map<string, LabelEntry>();
@@ -32,10 +32,10 @@ class LabelManager implements Updatable, Destroyable {
 
   public register = (
     id: string,
-    object3D: THREE.Object3D,
+    position: THREE.Vector3,
     handle: LabelHandle,
   ): void => {
-    this.labels.set(id, { object3D, handle });
+    this.labels.set(id, { position, handle });
   };
 
   public unregister = (id: string): void => {
@@ -45,8 +45,8 @@ class LabelManager implements Updatable, Destroyable {
   public update(): void {
     const { width, height } = this.sizes;
 
-    for (const { object3D, handle } of this.labels.values()) {
-      this.screenPosition.setFromMatrixPosition(object3D.matrixWorld);
+    for (const { position, handle } of this.labels.values()) {
+      this.screenPosition.copy(position);
       this.screenPosition.project(this.camera);
 
       // ? z > 1 means the point sits behind the near plane, not actually visible
