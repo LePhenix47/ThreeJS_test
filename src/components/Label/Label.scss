@@ -46,14 +46,15 @@
     opacity: 0;
     transition: opacity 250ms ease-in-out;
 
-    container-type: size;
-    container-name: figcaption;
+    position: absolute;
+    left: 50%;
+    translate: -50%;
   }
 
 
   &__caption-text {
     width: fit-content;
-    border-radius: 100vmax;
+    border-radius: 10px;
 
 
     margin-top: 4px;
@@ -63,12 +64,5 @@
     padding-block: 5px;
     padding-inline: 10px;
 
-  }
-
-  @container figcaption (height > 1lh) {
-    .label__caption-text {
-      background-color: red;
-
-    }
   }
 }
