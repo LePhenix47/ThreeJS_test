@@ -11,6 +11,8 @@ import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
 import Label from "@components/Label/Label";
 import type { LabelHandle } from "@components/Label/Label";
+import NameTagLabel from "@components/NameTagLabel/NameTagLabel";
+import type { NameTagLabelHandle } from "@components/NameTagLabel/NameTagLabel";
 
 type LabelData = {
   id: string;
@@ -29,6 +31,9 @@ const labels: LabelData[] = [
   { id: "light", position: new THREE.Vector3(1.55, 0.6, 1.2), text: "Light" },
 ];
 
+// TODO: real owner name once that's known
+const helmetOwnerName = "Jane Doe";
+
 type ThreeSceneProps = {
   className?: string;
 };
@@ -36,6 +41,7 @@ type ThreeSceneProps = {
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const labelHandles = useRef(new Map<string, LabelHandle>());
+  const nameTagLabelHandle = useRef<NameTagLabelHandle>(null);
 
   function createLoadingManager(): THREE.LoadingManager {
     const { setLoading, setProgress } = useLoadingStore.getState().actions;
@@ -86,6 +92,12 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       experience.labelManager.register(id, position, handle);
     }
 
+    const nameTagElement: HTMLElement | null =
+      nameTagLabelHandle.current?.getElement() ?? null;
+    if (nameTagElement) {
+      experience.world.nameTag.attachLabel(nameTagElement);
+    }
+
     return () => {
       experience.destroy();
     };
@@ -119,6 +131,8 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
           {text}
         </Label>
       ))}
+
+      <NameTagLabel ref={nameTagLabelHandle}>{helmetOwnerName}</NameTagLabel>
     </>
   );
 }

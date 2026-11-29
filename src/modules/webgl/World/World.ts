@@ -7,6 +7,7 @@ import DamagedHelmet from "./DamagedHelmet";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 import LoadingPlaneBackdrop from "./LoadingPlaneBackdrop";
+import NameTag from "./NameTag";
 
 type WorldState = {
   axisHelperVisible: boolean;
@@ -35,6 +36,7 @@ class World implements Updatable, Destroyable {
   public environment?: Environment;
   public loadingPlaneBackdrop: LoadingPlaneBackdrop;
   public damagedHelmet?: DamagedHelmet;
+  public nameTag: NameTag;
 
   private axisHelper: THREE.AxesHelper;
   private gridHelper: THREE.GridHelper;
@@ -68,6 +70,8 @@ class World implements Updatable, Destroyable {
     if (!this.experience) throw new Error("Experience instance not found");
 
     this.loadingPlaneBackdrop = new LoadingPlaneBackdrop();
+    // ? Pure geometry, no external assets — safe to construct directly, no resources gate needed
+    this.nameTag = new NameTag();
 
     this.resources.on("textures-loaded", () => {
       this.environment = new Environment();
@@ -227,6 +231,7 @@ class World implements Updatable, Destroyable {
     this.environment?.destroy();
     this.damagedHelmet?.destroy();
     this.loadingPlaneBackdrop.destroy();
+    this.nameTag.destroy();
     this.removeHelpers();
   }
 }

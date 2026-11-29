@@ -1,0 +1,13 @@
+@use "../../sass/utils/" as *;
+
+.name-tag-label {
+  width: max-content;
+
+  background-color: black;
+  color: white;
+
+  padding-block: 5px;
+  padding-inline: 10px;
+
+  border-radius: 100vmax;
+}
