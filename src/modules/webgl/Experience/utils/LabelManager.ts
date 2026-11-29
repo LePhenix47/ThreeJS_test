@@ -93,7 +93,7 @@ class LabelManager implements Updatable, Destroyable {
 
     /*
     ? If there's an intersection, we need to know if the label is in front of the 
-    ? i
+    ? intersecting point or not
     */
     const distanceToLabelSquared: number =
       this.camera.position.distanceToSquared(position);
