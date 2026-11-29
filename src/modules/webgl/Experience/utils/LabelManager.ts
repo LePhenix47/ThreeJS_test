@@ -13,6 +13,8 @@ type LabelEntry = {
 class LabelManager implements Updatable, Destroyable {
   private readonly experience: Experience;
   private readonly labels = new Map<string, LabelEntry>();
+
+  // * Property to avoid recreating a new vec3 instance on each frame
   private readonly screenPosition = new THREE.Vector3();
 
   private get camera() {
