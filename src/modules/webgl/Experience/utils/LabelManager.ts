@@ -23,7 +23,7 @@ class LabelManager implements Updatable, Destroyable {
   private readonly raycasterManager = new RaycasterManager();
 
   private get camera() {
-    return this.experience.camera.instance;
+    return this.experience.camera;
   }
 
   private get sizes() {
@@ -56,7 +56,7 @@ class LabelManager implements Updatable, Destroyable {
 
     for (const { position, handle } of this.labels.values()) {
       this.screenPosition.copy(position);
-      this.screenPosition.project(this.camera);
+      this.screenPosition.project(this.camera.instance);
 
       // ? z > 1 means the point sits behind the near plane, not actually visible
       const visible: boolean = this.isUnoccluded(position);
@@ -87,7 +87,7 @@ class LabelManager implements Updatable, Destroyable {
 
     const intersection = this.raycasterManager.checkIntersections(
       this.scene.children,
-      this.camera,
+      this.camera.instance,
     );
     if (!intersection) return true;
 
@@ -96,7 +96,7 @@ class LabelManager implements Updatable, Destroyable {
     ? intersecting point or not
     */
     const distanceToLabelSquared: number =
-      this.camera.position.distanceToSquared(position);
+      this.camera.instance.position.distanceToSquared(position);
     const distanceToIntersectionSquared: number = intersection.distance ** 2;
 
     return distanceToLabelSquared < distanceToIntersectionSquared;
