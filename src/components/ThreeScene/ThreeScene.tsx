@@ -32,7 +32,7 @@ const labels: LabelData[] = [
 ];
 
 // TODO: real owner name once that's known
-const helmetOwnerName = "Jane Doe";
+const helmetOwnerName = "Damaged helmet";
 
 type ThreeSceneProps = {
   className?: string;
