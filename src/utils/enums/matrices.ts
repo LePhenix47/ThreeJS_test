@@ -28,8 +28,9 @@ export enum M4 {
  * [     0         0     perspW_byZ   0      ]
  * ```
  *
- * (Shown in row-major visual layout for readability; values are indexed via `M4` in
- * column-major order.)
+ * Every other cell is always 0 for this matrix shape, so only the non-zero
+ * ones get named: X/Y clip-space scale, Z clip-space scale + translate (depth remap), and the
+ * perspective-divide term that feeds view-space Z into clip-space W.
  */
 // prettier-ignore
 export enum PerspectiveProjectionMatrix {
