@@ -19,9 +19,17 @@ export enum M4 {
 
 /**
  * Named cells of a `THREE.PerspectiveCamera`'s `projectionMatrix` (symmetric frustum — no
- * `setViewOffset`). Every other cell is always 0 for this matrix shape, so only the non-zero
- * ones get named: X/Y clip-space scale, Z clip-space scale + translate (depth remap), and the
- * perspective-divide term that feeds view-space Z into clip-space W.
+ * `setViewOffset`). Every other cell is `0` for this matrix shape:
+ *
+ * ```text
+ * [ clipX_byX     0         0       0       ]
+ * [     0     clipY_byY     0       0       ]
+ * [     0         0     clipZ_byZ clipZ_byW ]
+ * [     0         0     perspW_byZ   0      ]
+ * ```
+ *
+ * (Shown in row-major visual layout for readability; values are indexed via `M4` in
+ * column-major order.)
  */
 // prettier-ignore
 export enum PerspectiveProjectionMatrix {
