@@ -26,7 +26,7 @@ function NameTagLabel({ ref, children }: NameTagLabelProps): JSX.Element {
       const element: HTMLElement | null = elementRef.current;
       if (!element) return;
 
-      element.style.transform = transform;
+      element.style.setProperty("--_transform", transform);
       element.classList.toggle("name-tag-label--hidden", !visible);
     },
   }));

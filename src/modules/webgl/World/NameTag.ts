@@ -241,13 +241,13 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     const container = this.canvas.parentElement;
     if (!container) return;
 
-    container.style.perspective = `${fov}px`;
+    container.style.setProperty("--_name-tag-perspective", `${fov}px`);
     this.lastAppliedFov = fov;
   }
 
   public destroy(): void {
     const container = this.canvas.parentElement;
-    if (container) container.style.perspective = "";
+    if (container) container.style.removeProperty("--_name-tag-perspective");
 
     this.geometry.dispose();
     this.material.dispose();

@@ -26,5 +26,9 @@
     min-height: 400px;
     position: relative;
     overflow: hidden;
+
+    // ? Set by NameTag.ts via style.setProperty — the CSS perspective() the nametag label's
+    // ? matrix3d sync is derived against.
+    perspective: var(--_name-tag-perspective, none);
   }
 }
