@@ -3,8 +3,8 @@
 .name-tag-label {
   width: max-content;
 
-  background-color: black;
-  color: white;
+  background-color: var(--bg-primary);
+  color: var(--color-primary);
 
   padding-block: 5px;
   padding-inline: 10px;

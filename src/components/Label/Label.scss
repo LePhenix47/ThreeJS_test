@@ -35,7 +35,8 @@
     padding: var(--_padding);
 
     border-radius: 50%;
-    background-color: black;
+    background-color: var(--bg-primary);
+    color: var(--color-primary);
 
     user-select: none;
 
@@ -59,7 +60,8 @@
 
     margin-top: 4px;
 
-    background-color: black;
+    background-color: var(--bg-primary);
+    color: var(--color-primary);
 
     padding-block: 5px;
     padding-inline: 10px;
