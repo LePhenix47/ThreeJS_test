@@ -30,10 +30,6 @@ class LabelManager implements Updatable, Destroyable {
     return this.experience.sizes;
   }
 
-  private get scene() {
-    return this.experience.scene;
-  }
-
   private get resources() {
     return this.experience.resources;
   }
@@ -100,8 +96,15 @@ class LabelManager implements Updatable, Destroyable {
       this.screenPosition.y,
     );
 
+    // ? Only the helmet itself should ever occlude a label — scene.children also holds
+    // ? helpers, the loading backdrop quad, and the name tag box, none of which are real
+    // ? obstructions a label should hide behind.
+    const occluders: THREE.Object3D[] = this.world.damagedHelmet
+      ? [this.world.damagedHelmet.helmetModel]
+      : [];
+
     const intersection = this.raycasterManager.checkIntersections(
-      this.scene.children,
+      occluders,
       this.camera.instance,
       true,
     );

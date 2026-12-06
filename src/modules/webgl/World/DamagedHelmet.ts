@@ -12,6 +12,11 @@ class DamagedHelmet extends GltfEntity implements Destroyable {
   private readonly experience: Experience | null;
   protected model: GLTF["scene"];
 
+  /** Occlusion raycast target for `LabelManager` — `model` itself stays protected per `GltfEntity`'s contract. */
+  public get helmetModel(): GLTF["scene"] {
+    return this.model;
+  }
+
   private get scene() {
     return this.experience!.scene;
   }
