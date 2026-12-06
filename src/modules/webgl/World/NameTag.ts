@@ -190,7 +190,7 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
   /** Resizes the box's face to the label's actual rendered footprint, so the box reads as a backing plate sized to the label instead of a mismatched prop underneath it. */
   private matchGeometryToLabel(element: HTMLElement, labelScale: number): void {
     const { depth } = NameTag.CONFIG.size;
-    const { width, height } = element.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = element; // ? Dimensions without the transforms
 
     this.geometry.dispose();
 
