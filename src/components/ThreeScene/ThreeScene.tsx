@@ -92,10 +92,9 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       experience.labelManager.register(id, position, handle);
     }
 
-    const nameTagElement: HTMLElement | null =
-      nameTagLabelHandle.current?.getElement() ?? null;
-    if (nameTagElement) {
-      experience.world.nameTag.attachLabel(nameTagElement);
+    const nameTagHandle = nameTagLabelHandle.current;
+    if (nameTagHandle) {
+      experience.world.nameTag.attachLabel(nameTagHandle);
     }
 
     return () => {

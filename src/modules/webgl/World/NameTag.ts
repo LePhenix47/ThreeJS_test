@@ -8,6 +8,7 @@ import {
   toCssPerspective,
 } from "@/utils/three/css-object-transform";
 import { MeshEntity } from "./types/mesh-entity";
+import type { NameTagLabelHandle } from "@components/NameTagLabel/NameTagLabel";
 
 /**
  * Oblong box floating above the helmet, with an HTML label kept in sync via `css-object-transform`
@@ -45,7 +46,7 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
   // ? Never added to the scene for rendering — a transform-only child of `mesh` so Three's own
   // ? updateMatrixWorld() keeps its world matrix in sync, same as a CSS3DObject child would.
   private readonly labelAnchor: THREE.Object3D;
-  private labelElement: HTMLElement | null = null;
+  private labelHandle: NameTagLabelHandle | null = null;
   private lastAppliedFov: number | null = null;
 
   private get scene() {
@@ -176,12 +177,14 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     return anchor;
   }
 
-  /** Stores the label element and resizes the box's face to match its rendered footprint. */
-  public attachLabel(element: HTMLElement): void {
+  /** Stores the label handle and resizes the box's face to match its rendered footprint. */
+  public attachLabel(handle: NameTagLabelHandle): void {
     const { labelScale } = NameTag.CONFIG;
 
-    this.matchGeometryToLabel(element, labelScale);
-    this.labelElement = element;
+    const element = handle.getElement();
+    if (element) this.matchGeometryToLabel(element, labelScale);
+
+    this.labelHandle = handle;
   }
 
   /** Resizes the box's face to the label's actual rendered footprint, so the box reads as a backing plate sized to the label instead of a mismatched prop underneath it. */
@@ -201,28 +204,28 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
   }
 
   public update(): void {
-    if (!this.labelElement) return;
+    if (!this.labelHandle) return;
 
-    // ? Same gate as LabelManager — stay hidden until the loading backdrop finishes fading
-    // ? out, instead of showing up in front of content that isn't actually ready yet.
-    const ready: boolean =
-      this.resources.allLoaded &&
-      this.world.loadingPlaneBackdrop.revealAnimationFinished;
+    // ? Same gate as LabelManager — stay hidden (both default to hidden) until the loading
+    // ? backdrop finishes fading out, instead of showing up over content that isn't ready yet.
+    if (
+      !this.resources.allLoaded ||
+      !this.world.loadingPlaneBackdrop.revealAnimationFinished
+    )
+      return;
 
-    this.mesh.visible = ready;
-    this.labelElement.classList.toggle("name-tag-label--visible", ready);
-    if (!ready) return;
+    this.mesh.visible = true;
 
     const { instance: cameraInstance } = this.camera;
     const { width, height } = this.sizes;
 
     this.syncPerspective(toCssPerspective(cameraInstance, height));
 
-    this.labelElement.style.transform = toCssObjectTransform(
-      this.labelAnchor,
-      cameraInstance,
-      { width, height },
-    );
+    const transform = toCssObjectTransform(this.labelAnchor, cameraInstance, {
+      width,
+      height,
+    });
+    this.labelHandle.setTransform(transform, true);
   }
 
   /** Only touches the DOM when the derived focal length actually changed (camera fov / resize), not every frame. */

@@ -13,16 +13,12 @@
 
   backface-visibility: hidden;
 
-  // ? `NameTag.update()` toggles `&--visible` once loading's reveal animation finishes — same
-  // ? gate as the labels, so it's not stuck on-screen through the load.
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.4s ease,
-    visibility 0.4s ease;
+  opacity: 1;
+  transition: opacity 0.4s ease;
 
-  &--visible {
-    opacity: 1;
-    visibility: visible;
+  // ? Default-on in the JSX markup, same as `Label`'s `&--hidden` — `setTransform`'s `visible`
+  // ? arg toggles this off once loading's reveal animation finishes.
+  &--hidden {
+    opacity: 0;
   }
 }
