@@ -219,12 +219,18 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     const { instance: cameraInstance } = this.camera;
     const { width, height } = this.sizes;
 
-    this.syncPerspective(toCssPerspective(cameraInstance, height));
+    const cameraFovCss: number = toCssPerspective(cameraInstance, height);
+    this.syncPerspective(cameraFovCss);
 
-    const transform = toCssObjectTransform(this.labelAnchor, cameraInstance, {
-      width,
-      height,
-    });
+    const transform: string = toCssObjectTransform(
+      this.labelAnchor,
+      cameraInstance,
+      {
+        width,
+        height,
+      },
+    );
+
     this.labelHandle.setTransform(transform, true);
   }
 
