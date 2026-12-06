@@ -12,4 +12,17 @@
   border-radius: 100vmax;
 
   backface-visibility: hidden;
+
+  // ? `NameTag.update()` toggles `&--visible` once loading's reveal animation finishes — same
+  // ? gate as the labels, so it's not stuck on-screen through the load.
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0.4s ease;
+
+  &--visible {
+    opacity: 1;
+    visibility: visible;
+  }
 }

@@ -64,6 +64,14 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     return this.experience.canvas;
   }
 
+  private get resources() {
+    return this.experience.resources;
+  }
+
+  private get world() {
+    return this.experience.world;
+  }
+
   constructor() {
     super();
     if (!Experience.instance) throw new Error("Experience instance not found");
@@ -150,6 +158,9 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
     mesh.position.set(x, y, z);
 
     mesh.rotation.y = THREE.MathUtils.degToRad(rotationYDeg);
+    // ? Stays hidden until `update()`'s load-gate flips it visible — otherwise it shows up
+    // ? immediately, before the loading backdrop even starts fading out.
+    mesh.visible = false;
 
     this.mesh = mesh;
   }
@@ -191,6 +202,16 @@ class NameTag extends MeshEntity implements Destroyable, Updatable {
 
   public update(): void {
     if (!this.labelElement) return;
+
+    // ? Same gate as LabelManager — stay hidden until the loading backdrop finishes fading
+    // ? out, instead of showing up in front of content that isn't actually ready yet.
+    const ready: boolean =
+      this.resources.allLoaded &&
+      this.world.loadingPlaneBackdrop.revealAnimationFinished;
+
+    this.mesh.visible = ready;
+    this.labelElement.classList.toggle("name-tag-label--visible", ready);
+    if (!ready) return;
 
     const { instance: cameraInstance } = this.camera;
     const { width, height } = this.sizes;
