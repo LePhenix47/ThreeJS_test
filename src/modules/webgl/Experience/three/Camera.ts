@@ -30,6 +30,7 @@ class Camera implements Resizable, Updatable, Destroyable {
       y: 1,
       z: 1,
     },
+    minDistance: 1,
   } as const;
 
   public instance: THREE.PerspectiveCamera;
@@ -75,8 +76,11 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private setControls(): void {
+    const { minDistance } = Camera.CONFIG;
     const controls = new OrbitControls(this.instance, this.canvas);
     controls.enableDamping = true;
+
+    controls.minDistance = minDistance;
 
     this.controls = controls;
   }
