@@ -4,7 +4,7 @@ import "./NameTagLabel.scss";
 
 export type NameTagLabelHandle = {
   getElement: () => HTMLElement | null;
-  setTransform: (transform: string, visible: boolean) => void;
+  setTransform: (matrix: string, visible: boolean) => void;
 };
 
 type NameTagLabelProps = {
@@ -22,11 +22,11 @@ function NameTagLabel({ ref, children }: NameTagLabelProps): JSX.Element {
 
   useImperativeHandle(ref, () => ({
     getElement: () => elementRef.current,
-    setTransform: (transform, visible) => {
+    setTransform: (matrix, visible) => {
       const element: HTMLElement | null = elementRef.current;
       if (!element) return;
 
-      element.style.setProperty("--_transform", transform);
+      element.style.setProperty("--_matrix", matrix);
       element.classList.toggle("name-tag-label--hidden", !visible);
     },
   }));

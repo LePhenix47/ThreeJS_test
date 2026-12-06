@@ -18,9 +18,10 @@ export function toCssPerspective(
 }
 
 /**
- * The CSS `transform` value that places a DOM element at `object`'s world transform, as seen
+ * The `matrix3d(...)` CSS function placing a DOM element at `object`'s world transform, as seen
  * through `camera` — the same math `CSS3DRenderer` uses (world matrix + camera inverse, with
- * the Y-axis sign flips CSS vs WebGL need), folded into one matrix for a single element.
+ * the Y-axis sign flips CSS vs WebGL need), folded into one matrix for a single element. Caller
+ * supplies any further transform functions (e.g. a recentering `translate()`) around it.
  */
 export function toCssObjectTransform(
   object: THREE.Object3D,
@@ -48,7 +49,7 @@ export function toCssObjectTransform(
     .multiply(cameraMatrix)
     .multiply(objectMatrix);
 
-  return `translate(-50%, -50%) matrix3d(${matrix4ToCss(combinedMatrix)})`;
+  return `matrix3d(${matrix4ToCss(combinedMatrix)})`;
 }
 
 function matrix4ToCss(matrix: THREE.Matrix4): string {

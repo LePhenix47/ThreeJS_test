@@ -13,8 +13,8 @@
 
   backface-visibility: hidden;
 
-  // ? Set by `setTransform` via style.setProperty — the matrix3d sync from `NameTag`.
-  transform: var(--_transform, none);
+  // ? `--_matrix` set by `setTransform` via style.setProperty — the matrix3d sync from `NameTag`.
+  transform: translate(-50%, -50%) var(--_matrix);
 
   opacity: 1;
   transition: opacity 0.4s ease;
