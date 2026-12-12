@@ -32,10 +32,19 @@ class Camera implements Resizable, Updatable, Destroyable {
     },
   } as const;
 
-  public instance: THREE.PerspectiveCamera;
+  public instance: THREE.PerspectiveCamera | THREE.OrthographicCamera;
   public controls: BlenderOrbitControls;
+  private perspectiveCamera: THREE.PerspectiveCamera;
+  private orthographicCamera: THREE.OrthographicCamera;
   private readonly experience: Experience | null;
   private cleanupPersistence: (() => void) | null = null;
+
+  private readonly onToggleProjectionKey = (event: KeyboardEvent): void => {
+    if (event.code !== "Numpad5") return;
+
+    event.preventDefault();
+    this.toggleProjection();
+  };
 
   private get sizes() {
     return this.experience!.sizes;
@@ -55,6 +64,7 @@ class Camera implements Resizable, Updatable, Destroyable {
 
     this.setCamera();
     this.setControls();
+    this.setProjectionToggleBinding();
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
@@ -65,17 +75,33 @@ class Camera implements Resizable, Updatable, Destroyable {
 
   private setCamera(): void {
     const { fov, near, far, position } = Camera.CONFIG;
-    const camera = new THREE.PerspectiveCamera(
+    const { aspectRatio } = this.sizes;
+
+    const perspectiveCamera = new THREE.PerspectiveCamera(
       fov,
-      this.sizes.aspectRatio,
+      aspectRatio,
       near,
       far,
     );
-
     // * We must set the position in order to use OrbitControls otherwise controls won't work (pos ≠ 0, 0, 0)
-    camera.position.copy(position);
+    perspectiveCamera.position.copy(position);
 
-    this.instance = camera;
+    const distance: number = perspectiveCamera.position.length();
+    const halfHeight: number = Camera.halfHeightForDistance(distance);
+    const halfWidth: number = halfHeight * aspectRatio;
+    const orthographicCamera = new THREE.OrthographicCamera(
+      -halfWidth,
+      halfWidth,
+      halfHeight,
+      -halfHeight,
+      near,
+      far,
+    );
+    orthographicCamera.position.copy(position);
+
+    this.perspectiveCamera = perspectiveCamera;
+    this.orthographicCamera = orthographicCamera;
+    this.instance = perspectiveCamera;
   }
 
   private setControls(): void {
@@ -85,8 +111,60 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.controls = controls;
   }
 
+  private setProjectionToggleBinding(): void {
+    window.addEventListener("keydown", this.onToggleProjectionKey);
+  }
+
+  private static halfHeightForDistance(distance: number): number {
+    const { fov } = Camera.CONFIG;
+
+    return distance * Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+  }
+
+  // ? An orthographic camera has no perspective falloff to derive a frustum from, so its
+  // ? half-height is derived from the current distance-to-target and the perspective camera's
+  // ? own fov instead, matching apparent scale at the moment of toggling (Blender's Numpad 5).
+  private fitOrthographicFrustum(): void {
+    const { aspectRatio } = this.sizes;
+    const distance: number = this.controls.getDistance();
+    const halfHeight: number = Camera.halfHeightForDistance(distance);
+    const halfWidth: number = halfHeight * aspectRatio;
+
+    this.orthographicCamera.left = -halfWidth;
+    this.orthographicCamera.right = halfWidth;
+    this.orthographicCamera.top = halfHeight;
+    this.orthographicCamera.bottom = -halfHeight;
+  }
+
+  private toggleProjection(): void {
+    const { instance, perspectiveCamera, orthographicCamera } = this;
+    const next = instance === perspectiveCamera ? orthographicCamera : perspectiveCamera;
+
+    next.position.copy(instance.position);
+    next.quaternion.copy(instance.quaternion);
+
+    if (next === orthographicCamera) {
+      this.fitOrthographicFrustum();
+    } else {
+      perspectiveCamera.aspect = this.sizes.aspectRatio;
+    }
+    next.updateProjectionMatrix();
+
+    this.instance = next;
+    this.controls.object = next;
+  }
+
   public resize(): void {
-    this.instance.aspect = this.sizes.aspectRatio;
+    const { aspectRatio } = this.sizes;
+
+    if (this.instance === this.orthographicCamera) {
+      const { top: halfHeight } = this.orthographicCamera;
+      this.orthographicCamera.left = -halfHeight * aspectRatio;
+      this.orthographicCamera.right = halfHeight * aspectRatio;
+    } else {
+      this.perspectiveCamera.aspect = aspectRatio;
+    }
+
     this.instance.updateProjectionMatrix();
   }
 
@@ -95,6 +173,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public destroy(): void {
+    window.removeEventListener("keydown", this.onToggleProjectionKey);
     this.cleanupPersistence?.();
     this.controls.dispose();
   }
