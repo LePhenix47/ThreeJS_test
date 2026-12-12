@@ -47,7 +47,7 @@ class Environment extends EnvironmentEntity implements Destroyable {
 
   protected readonly DEBUG_DEFAULTS: EnvironmentState = {
     lightHelperVisible: false,
-    environmentColor: "#160920",
+    environmentColor: "#3f3f3f",
   };
 
   protected envMapTexture: THREE.Texture | THREE.CubeTexture | null = null;
