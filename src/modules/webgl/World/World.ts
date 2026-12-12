@@ -24,8 +24,8 @@ class World implements Updatable, Destroyable {
       yShift: 0.02, // ? To avoid z fighting
     },
     gridHelper: {
-      size: 10,
-      subdivisions: 10,
+      size: 1_000,
+      subdivisions: 1_000,
       yShift: 0.01, // ? To avoid z fighting
     },
   } as const;
