@@ -1,7 +1,8 @@
 import { Camera, Euler, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
-import { shortestAngleDelta } from "@/utils/numbers/math";
+import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
+import { shortestAngleDelta, wrapValue } from "@/utils/numbers/math";
 
 type AxisView = {
   readonly azimuth: number | null;
@@ -28,6 +29,11 @@ type MiddleDragMode = "rotate" | "pan" | "zoom" | "dolly";
  * fighting it. Movement/look keys are read by `event.code`, not `event.key` — AZERTY and other
  * non-QWERTY layouts print different characters on the physical WASD key, but `code` tracks
  * physical position, so ZQSD-habituated and QWERTY users alike get the keys they expect.
+ *
+ * Middle-drag also runs through Pointer Lock, same as Walk, so the mouse can drag infinitely
+ * without hitting the screen edge — the real OS cursor is hidden by the lock, and a `VirtualCursor`
+ * stands in for it, wrapping to the opposite edge instead of clamping. Both features share one
+ * `pointerlockchange` listener, so `lockIntent` records which of the two requested the lock.
  */
 class BlenderOrbitControls extends OrbitControls {
   public static readonly CONFIG = {
@@ -55,6 +61,19 @@ class BlenderOrbitControls extends OrbitControls {
   } as const;
 
   private dragMode: MiddleDragMode | null = null;
+  private pendingDragMode: MiddleDragMode | null = null;
+  // ? Canvas-relative, not viewport-relative — wrapping happens within the canvas' own bounds,
+  // ? not the whole window. `dragCanvasRect` is a snapshot taken at drag start, used both to
+  // ? convert canvas-relative coordinates back to screen coordinates for `VirtualCursor` (which
+  // ? is `position: fixed`, i.e. viewport-relative) and as the wrap bounds themselves.
+  private readonly dragCursorPosition = { x: 0, y: 0 };
+  private dragCanvasRect: DOMRect = new DOMRect();
+  private readonly virtualCursor = new VirtualCursor();
+
+  // ? Which feature asked for Pointer Lock — set right before `requestPointerLock()`, read once
+  // ? in `onPointerLockChange` to route to the matching `enter*` call. Walk and drag can't be
+  // ? requested at the same time, but both share this one lock and its one change listener.
+  private lockIntent: "walk" | "drag" | null = null;
 
   private isWalking = false;
   private walkYaw = 0;
@@ -80,25 +99,47 @@ class BlenderOrbitControls extends OrbitControls {
   };
 
   private readonly onMiddleButtonDown = (event: PointerEvent): void => {
-    if (event.button !== 1 || !this.domElement || this.isWalking) return;
+    if (
+      event.button !== 1 ||
+      !this.domElement ||
+      this.isWalking ||
+      this.dragMode
+    ) {
+      return;
+    }
 
     event.preventDefault();
-    this.dragMode = BlenderOrbitControls.resolveDragMode(event);
+    this.pendingDragMode = BlenderOrbitControls.resolveDragMode(event);
+    this.dragCanvasRect = this.domElement.getBoundingClientRect();
+    this.dragCursorPosition.x = event.clientX - this.dragCanvasRect.left;
+    this.dragCursorPosition.y = event.clientY - this.dragCanvasRect.top;
+    this.lockIntent = "drag";
 
-    this.domElement.ownerDocument.addEventListener(
-      "pointermove",
-      this.onMiddleButtonMove,
-    );
-    this.domElement.ownerDocument.addEventListener(
-      "pointerup",
-      this.onMiddleButtonUp,
-    );
+    this.domElement.requestPointerLock()?.catch(() => {
+      console.warn("BlenderOrbitControls: pointer lock request was denied.");
+      this.pendingDragMode = null;
+      this.lockIntent = null;
+    });
   };
 
-  private readonly onMiddleButtonMove = (event: PointerEvent): void => {
+  private readonly onDragPointerMove = (event: PointerEvent): void => {
     if (!this.dragMode) return;
 
     const { movementX, movementY } = event;
+    const { dragCanvasRect } = this;
+
+    this.dragCursorPosition.x = wrapValue(
+      this.dragCursorPosition.x + movementX,
+      dragCanvasRect.width,
+    );
+    this.dragCursorPosition.y = wrapValue(
+      this.dragCursorPosition.y + movementY,
+      dragCanvasRect.height,
+    );
+    this.virtualCursor.setPosition(
+      dragCanvasRect.left + this.dragCursorPosition.x,
+      dragCanvasRect.top + this.dragCursorPosition.y,
+    );
 
     const dragHandlers: Record<MiddleDragMode, () => void> = {
       rotate: () => this.dragRotate(movementX, movementY),
@@ -110,18 +151,10 @@ class BlenderOrbitControls extends OrbitControls {
     dragHandlers[this.dragMode]();
   };
 
-  private readonly onMiddleButtonUp = (): void => {
-    this.dragMode = null;
-    if (!this.domElement) return;
+  private readonly onDragPointerUp = (): void => {
+    if (!this.dragMode) return;
 
-    this.domElement.ownerDocument.removeEventListener(
-      "pointermove",
-      this.onMiddleButtonMove,
-    );
-    this.domElement.ownerDocument.removeEventListener(
-      "pointerup",
-      this.onMiddleButtonUp,
-    );
+    document.exitPointerLock();
   };
 
   private readonly onWalkToggleKey = (event: KeyboardEvent): void => {
@@ -134,11 +167,14 @@ class BlenderOrbitControls extends OrbitControls {
       return;
     }
 
+    this.lockIntent = "walk";
+
     // ? Rejects in a few real cases (no preceding user gesture, Firefox's brief cooldown after
     // ? an Esc exit) — `isWalking` only flips once `pointerlockchange` actually confirms the
     // ? lock, so a rejection here just leaves orbit mode untouched instead of a broken state.
     this.domElement.requestPointerLock()?.catch(() => {
       console.warn("BlenderOrbitControls: pointer lock request was denied.");
+      this.lockIntent = null;
     });
   };
 
@@ -146,10 +182,14 @@ class BlenderOrbitControls extends OrbitControls {
     const isLocked: boolean = document.pointerLockElement === this.domElement;
 
     if (isLocked) {
-      this.enterWalk();
-    } else if (this.isWalking) {
-      this.exitWalk(this.pendingWalkExitConfirm);
+      if (this.lockIntent === "walk") this.enterWalk();
+      if (this.lockIntent === "drag") this.enterDrag();
+      this.lockIntent = null;
+      return;
     }
+
+    if (this.isWalking) this.exitWalk(this.pendingWalkExitConfirm);
+    if (this.dragMode) this.endDrag();
   };
 
   private readonly onWalkPointerMove = (event: PointerEvent): void => {
@@ -294,6 +334,35 @@ class BlenderOrbitControls extends OrbitControls {
     this.update();
   }
 
+  /**
+   * Pointer lock just succeeded for a middle-drag. Disables native dispatch for the same reason
+   * Walk does — `setPointerCapture` can throw once the pointer is locked — and shows the
+   * `VirtualCursor` at wherever the real cursor was when the drag started, standing in for it.
+   */
+  private enterDrag(): void {
+    if (!this.pendingDragMode) return;
+
+    this.dragMode = this.pendingDragMode;
+    this.pendingDragMode = null;
+    this.enabled = false;
+    this.virtualCursor.show(
+      this.dragCanvasRect.left + this.dragCursorPosition.x,
+      this.dragCanvasRect.top + this.dragCursorPosition.y,
+    );
+
+    document.addEventListener("pointermove", this.onDragPointerMove);
+    document.addEventListener("pointerup", this.onDragPointerUp);
+  }
+
+  private endDrag(): void {
+    this.dragMode = null;
+    this.enabled = true;
+    this.virtualCursor.hide();
+
+    document.removeEventListener("pointermove", this.onDragPointerMove);
+    document.removeEventListener("pointerup", this.onDragPointerUp);
+  }
+
   // ? Forward/back follows the full look direction (pitch included), so looking up/down and
   // ? moving forward climbs/descends — free-fly, not ground-walking. Strafe stays yaw-only;
   // ? tilting sideways movement with pitch would feel wrong even in free-fly.
@@ -415,19 +484,14 @@ class BlenderOrbitControls extends OrbitControls {
     document.removeEventListener("keydown", this.onWalkMoveKeyDown);
     document.removeEventListener("keyup", this.onWalkMoveKeyUp);
     document.removeEventListener("pointerdown", this.onWalkClick);
+    document.removeEventListener("pointermove", this.onDragPointerMove);
+    document.removeEventListener("pointerup", this.onDragPointerUp);
+    this.virtualCursor.destroy();
 
     if (this.domElement) {
       this.domElement.removeEventListener(
         "pointerdown",
         this.onMiddleButtonDown,
-      );
-      this.domElement.ownerDocument.removeEventListener(
-        "pointermove",
-        this.onMiddleButtonMove,
-      );
-      this.domElement.ownerDocument.removeEventListener(
-        "pointerup",
-        this.onMiddleButtonUp,
       );
     }
 

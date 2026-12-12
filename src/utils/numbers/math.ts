@@ -33,3 +33,11 @@ export function shortestAngleDelta(from: number, to: number): number {
 
   return delta;
 }
+
+/**
+ * Wraps `value` into `[0, max)`, looping back around instead of clamping — e.g. a screen
+ * coordinate that should teleport to the opposite edge instead of stopping at it.
+ */
+export function wrapValue(value: number, max: number): number {
+  return ((value % max) + max) % max;
+}

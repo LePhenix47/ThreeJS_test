@@ -138,7 +138,8 @@ class Camera implements Resizable, Updatable, Destroyable {
 
   private toggleProjection(): void {
     const { instance, perspectiveCamera, orthographicCamera } = this;
-    const next = instance === perspectiveCamera ? orthographicCamera : perspectiveCamera;
+    const next =
+      instance === perspectiveCamera ? orthographicCamera : perspectiveCamera;
 
     next.position.copy(instance.position);
     next.quaternion.copy(instance.quaternion);
