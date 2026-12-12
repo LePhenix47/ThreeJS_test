@@ -1,4 +1,4 @@
-import { Camera, Vector3 } from "three";
+import { Camera, MOUSE, Vector3 } from "three";
 
 import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
 import { wrapValue } from "@/utils/numbers/math";
@@ -57,7 +57,12 @@ class MiddleDragNavigator {
 
   private readonly onMiddleButtonDown = (event: PointerEvent): void => {
     const { domElement } = this.host;
-    if (event.button !== 1 || !domElement || !this.host.enabled || this.dragMode) {
+    if (
+      event.button !== MOUSE.MIDDLE ||
+      !domElement ||
+      !this.host.enabled ||
+      this.dragMode
+    ) {
       return;
     }
 

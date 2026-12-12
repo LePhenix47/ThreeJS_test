@@ -1,4 +1,4 @@
-import { Camera, Euler, MathUtils, Vector3 } from "three";
+import { Camera, Euler, MathUtils, MOUSE, Vector3 } from "three";
 
 type WalkHost = {
   readonly object: Camera;
@@ -115,10 +115,10 @@ class WalkController {
    * navigator, which doesn't run while walking.
    */
   private readonly onWalkClick = (event: PointerEvent): void => {
-    if (event.button === 1) return;
+    if (event.button === MOUSE.MIDDLE) return;
 
     event.preventDefault();
-    this.pendingWalkExitConfirm = event.button === 0;
+    this.pendingWalkExitConfirm = event.button === MOUSE.LEFT;
     document.exitPointerLock();
   };
 
