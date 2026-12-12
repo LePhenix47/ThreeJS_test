@@ -5,7 +5,10 @@ type CursorPlatform = "windows" | "mac" | "ubuntu";
 // ? `env.BASE_URL` (Vite's resolved base, e.g. "/ThreeJS_test/") already ends in a slash — a
 // ? hardcoded absolute path like "/img/..." would skip it and 404 whenever base isn't "/".
 const CURSOR_SRC_BY_PLATFORM: Record<CursorPlatform, string> = {
-  windows: `${env.BASE_URL}img/cursors/cursor-windows.svg`,
+  // ? The real cursor bitmap extracted from this machine's own Windows install
+  // ? (C:\Windows\Cursors\aero_arrow.cur) — not a recreation. Mac/Ubuntu stay as open-source
+  // ? SVGs since there's no equivalent local asset to pull from on this OS.
+  windows: `${env.BASE_URL}img/cursors/cursor-windows.png`,
   mac: `${env.BASE_URL}img/cursors/cursor-mac.svg`,
   ubuntu: `${env.BASE_URL}img/cursors/cursor-ubuntu.svg`,
 };
@@ -20,17 +23,30 @@ class VirtualCursor {
   private readonly element: HTMLImageElement;
 
   constructor() {
+    const platform: CursorPlatform = VirtualCursor.detectPlatform();
+
     const element = document.createElement("img");
-    element.src = VirtualCursor.resolveCursorSrc();
+    element.src = CURSOR_SRC_BY_PLATFORM[platform];
     element.alt = "";
     element.style.position = "fixed";
     element.style.top = "0";
     element.style.left = "0";
-    element.style.width = "24px";
-    element.style.height = "24px";
     element.style.pointerEvents = "none";
     element.style.zIndex = "9999";
     element.style.display = "none";
+
+    if (platform === "windows") {
+      // ? This is a real, extracted bitmap (12x19) — any CSS size forces a scale that blurs or
+      // ? enlarges it past what the real OS cursor looks like. Its natural size already matches
+      // ? the real cursor pixel-for-pixel, so it's left alone; `pixelated` guards against the
+      // ? browser smooth-scaling it anyway on a fractional-DPI display.
+      element.style.imageRendering = "pixelated";
+    } else {
+      // ? Mac/Ubuntu are vectors with no "native" pixel size, so a fixed display height is a
+      // ? free choice — width stays auto so each keeps its own aspect ratio.
+      element.style.height = "24px";
+      element.style.width = "auto";
+    }
 
     document.body.appendChild(element);
     this.element = element;
@@ -51,10 +67,6 @@ class VirtualCursor {
 
   public destroy(): void {
     this.element.remove();
-  }
-
-  private static resolveCursorSrc(): string {
-    return CURSOR_SRC_BY_PLATFORM[VirtualCursor.detectPlatform()];
   }
 
   // ? `navigator.platform` is deprecated and `userAgentData` isn't supported everywhere (no
