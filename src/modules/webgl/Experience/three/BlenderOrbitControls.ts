@@ -1,4 +1,4 @@
-import { Camera, Vector3 } from "three";
+import { Camera, Euler, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
 import { shortestAngleDelta } from "@/utils/numbers/math";
@@ -12,15 +12,22 @@ type MiddleDragMode = "rotate" | "pan" | "zoom" | "dolly";
 
 /**
  * `OrbitControls` with Blender's viewport navigation layered on top: middle-mouse drag for
- * orbit/pan/zoom/dolly (plain/Shift/Ctrl/Shift+Ctrl), numpad axis-snap views. Built on
- * `OrbitControls`' public API (`pan`, `rotateLeft`, `rotateUp`, `dollyIn`, `dollyOut`,
- * `getPolarAngle`, `getAzimuthalAngle`, `getDistance`, `object`, `target`) — no private
- * internals touched, so it stays stable across three.js upgrades.
+ * orbit/pan/zoom/dolly (plain/Shift/Ctrl/Shift+Ctrl), numpad axis-snap views, and Shift+F for
+ * Walk (pointer-locked mouselook + WASD). Built on `OrbitControls`' public API (`pan`,
+ * `rotateLeft`, `rotateUp`, `dollyIn`, `dollyOut`, `getPolarAngle`, `getAzimuthalAngle`,
+ * `getDistance`, `object`, `target`) — no private internals touched, so it stays stable across
+ * three.js upgrades.
  *
  * The middle button's dispatch is handled entirely by this class' own pointer listeners, not
  * `mouseButtons` + `OrbitControls`' native dispatch. That dispatch only supports a binary flip
  * (a modifier key swaps a button between two mapped actions), which can't represent four distinct
  * actions on one button.
+ *
+ * Walk takes over the camera's transform directly (free-look has no orbit target), so while
+ * walking this class' own `update()` skips `OrbitControls`' orbit math entirely rather than
+ * fighting it. Movement/look keys are read by `event.code`, not `event.key` — AZERTY and other
+ * non-QWERTY layouts print different characters on the physical WASD key, but `code` tracks
+ * physical position, so ZQSD-habituated and QWERTY users alike get the keys they expect.
  */
 class BlenderOrbitControls extends OrbitControls {
   public static readonly CONFIG = {
@@ -40,11 +47,28 @@ class BlenderOrbitControls extends OrbitControls {
     // ? to retune by feel once tested with a real mouse.
     zoomDragSensitivity: 0.08,
     dollyDragSensitivity: 0.003,
+    // ? Units/second and radians/pixel — both starting guesses, depend on scene scale and feel,
+    // ? expect to retune once tested.
+    walkSpeed: 4,
+    walkLookSensitivity: 0.0025,
+    walkMoveCodes: new Set(["KeyW", "KeyA", "KeyS", "KeyD"]),
   } as const;
 
   private dragMode: MiddleDragMode | null = null;
 
+  private isWalking = false;
+  private walkYaw = 0;
+  private walkPitch = 0;
+  private preWalkDistance = 0;
+  private readonly preWalkPosition = new Vector3();
+  // ? Default true so Esc/blur/toggle-key exits (none of which go through `onWalkClick`) keep
+  // ? the walked-to position, matching this class' original exit behavior.
+  private pendingWalkExitConfirm = true;
+  private readonly walkKeysPressed = new Set<string>();
+
   private readonly onAxisViewKey = (event: KeyboardEvent): void => {
+    if (this.isWalking) return;
+
     const key: string = event.ctrlKey ? `Ctrl+${event.code}` : event.code;
 
     const view: AxisView | undefined =
@@ -56,7 +80,7 @@ class BlenderOrbitControls extends OrbitControls {
   };
 
   private readonly onMiddleButtonDown = (event: PointerEvent): void => {
-    if (event.button !== 1 || !this.domElement) return;
+    if (event.button !== 1 || !this.domElement || this.isWalking) return;
 
     event.preventDefault();
     this.dragMode = BlenderOrbitControls.resolveDragMode(event);
@@ -100,6 +124,77 @@ class BlenderOrbitControls extends OrbitControls {
     );
   };
 
+  private readonly onWalkToggleKey = (event: KeyboardEvent): void => {
+    if (event.code !== "KeyF" || !event.shiftKey || !this.domElement) return;
+
+    event.preventDefault();
+
+    if (this.isWalking) {
+      document.exitPointerLock();
+      return;
+    }
+
+    // ? Rejects in a few real cases (no preceding user gesture, Firefox's brief cooldown after
+    // ? an Esc exit) — `isWalking` only flips once `pointerlockchange` actually confirms the
+    // ? lock, so a rejection here just leaves orbit mode untouched instead of a broken state.
+    this.domElement.requestPointerLock()?.catch(() => {
+      console.warn("BlenderOrbitControls: pointer lock request was denied.");
+    });
+  };
+
+  private readonly onPointerLockChange = (): void => {
+    const isLocked: boolean = document.pointerLockElement === this.domElement;
+
+    if (isLocked) {
+      this.enterWalk();
+    } else if (this.isWalking) {
+      this.exitWalk(this.pendingWalkExitConfirm);
+    }
+  };
+
+  private readonly onWalkPointerMove = (event: PointerEvent): void => {
+    const { walkLookSensitivity } = BlenderOrbitControls.CONFIG;
+    const { movementX, movementY } = event;
+
+    // ? Stops just short of straight up/down — exact ±90° is this basis' singularity, same
+    // ? reason OrbitControls keeps its own polar angle a hair off the poles.
+    const maxPitch: number = Math.PI / 2 - 0.01;
+
+    this.walkYaw -= movementX * walkLookSensitivity;
+    this.walkPitch = Math.max(
+      -maxPitch,
+      Math.min(maxPitch, this.walkPitch - movementY * walkLookSensitivity),
+    );
+
+    this.object.quaternion.setFromEuler(
+      new Euler(this.walkPitch, this.walkYaw, 0, "YXZ"),
+    );
+  };
+
+  private readonly onWalkMoveKeyDown = (event: KeyboardEvent): void => {
+    if (!BlenderOrbitControls.CONFIG.walkMoveCodes.has(event.code)) return;
+
+    this.walkKeysPressed.add(event.code);
+  };
+
+  private readonly onWalkMoveKeyUp = (event: KeyboardEvent): void => {
+    this.walkKeysPressed.delete(event.code);
+  };
+
+  /**
+   * Left click confirms the walk (keeps the flown-to position), right click cancels it (snaps
+   * back to wherever the camera was before walking started), matching Blender's own Walk/Fly
+   * confirm/cancel convention. Middle click is a no-op — it's already spoken for by the orbit
+   * drag modes, but those don't apply while walking.
+   */
+  private readonly onWalkClick = (event: PointerEvent): void => {
+    if (event.button === 1) return;
+
+    event.preventDefault();
+    this.pendingWalkExitConfirm = event.button === 0;
+    document.exitPointerLock();
+  };
+
   constructor(
     object: Camera,
     domElement: HTMLElement | SVGElement | null = null,
@@ -115,6 +210,7 @@ class BlenderOrbitControls extends OrbitControls {
 
     this.setBlenderKeyBindings();
     this.setMiddleButtonBindings();
+    this.setWalkBindings();
   }
 
   private setBlenderKeyBindings(): void {
@@ -125,6 +221,98 @@ class BlenderOrbitControls extends OrbitControls {
     if (!this.domElement) return;
 
     this.domElement.addEventListener("pointerdown", this.onMiddleButtonDown);
+  }
+
+  private setWalkBindings(): void {
+    window.addEventListener("keydown", this.onWalkToggleKey);
+    document.addEventListener("pointerlockchange", this.onPointerLockChange);
+  }
+
+  /**
+   * Pointer lock just succeeded — captures the camera's current look direction as the walk
+   * state's own yaw/pitch (free-look has no orbit target, so it can't derive this from
+   * `getPolarAngle`/`getAzimuthalAngle` the way the rest of this class does) and starts listening
+   * for mouselook + movement. Disables native dispatch (`enabled`) rather than just this class'
+   * own listeners — native still tries to `setPointerCapture` on any pointerdown regardless of
+   * `mouseButtons`, which throws while the pointer is locked.
+   */
+  private enterWalk(): void {
+    this.isWalking = true;
+    this.enabled = false;
+    this.preWalkDistance = super.getDistance();
+    this.preWalkPosition.copy(this.object.position);
+    this.pendingWalkExitConfirm = true;
+
+    const { x, y } = new Euler().setFromQuaternion(
+      this.object.quaternion,
+      "YXZ",
+    );
+    this.walkPitch = x;
+    this.walkYaw = y;
+
+    this.walkKeysPressed.clear();
+    document.addEventListener("pointermove", this.onWalkPointerMove);
+    document.addEventListener("keydown", this.onWalkMoveKeyDown);
+    document.addEventListener("keyup", this.onWalkMoveKeyUp);
+    document.addEventListener("pointerdown", this.onWalkClick);
+  }
+
+  /**
+   * Pointer lock just ended, whether from a confirm/cancel click, Esc, or losing focus.
+   *
+   * Confirmed: re-targets the orbit pivot to in front of wherever walking left the camera, at
+   * the same distance it had before walking — otherwise the next orbit `update()` would snap
+   * the camera back to the stale pre-walk target/spherical state instead of picking up from here.
+   *
+   * Cancelled: restores the pre-walk position. `target`/`_spherical` were never touched during
+   * the walk, so putting the camera back where it started and calling `update()` re-derives the
+   * exact original orientation on its own, no need to cache/restore the quaternion separately.
+   */
+  private exitWalk(confirm: boolean): void {
+    this.isWalking = false;
+    this.enabled = true;
+
+    document.removeEventListener("pointermove", this.onWalkPointerMove);
+    document.removeEventListener("keydown", this.onWalkMoveKeyDown);
+    document.removeEventListener("keyup", this.onWalkMoveKeyUp);
+    document.removeEventListener("pointerdown", this.onWalkClick);
+    this.walkKeysPressed.clear();
+
+    if (!confirm) {
+      this.object.position.copy(this.preWalkPosition);
+      this.update();
+      return;
+    }
+
+    const forward: Vector3 = new Vector3(0, 0, -1).applyQuaternion(
+      this.object.quaternion,
+    );
+    this.target
+      .copy(this.object.position)
+      .addScaledVector(forward, this.preWalkDistance);
+
+    this.update();
+  }
+
+  private tickWalk(deltaSeconds: number): void {
+    const { walkSpeed } = BlenderOrbitControls.CONFIG;
+    const { walkKeysPressed, walkYaw } = this;
+    if (walkKeysPressed.size === 0) return;
+
+    const yawOnly: Euler = new Euler(0, walkYaw, 0, "YXZ");
+    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(yawOnly);
+    const right: Vector3 = new Vector3(1, 0, 0).applyEuler(yawOnly);
+
+    const moveDirection: Vector3 = new Vector3();
+    if (walkKeysPressed.has("KeyW")) moveDirection.add(forward);
+    if (walkKeysPressed.has("KeyS")) moveDirection.sub(forward);
+    if (walkKeysPressed.has("KeyD")) moveDirection.add(right);
+    if (walkKeysPressed.has("KeyA")) moveDirection.sub(right);
+
+    if (moveDirection.lengthSq() === 0) return;
+
+    moveDirection.normalize().multiplyScalar(walkSpeed * deltaSeconds);
+    this.object.position.add(moveDirection);
   }
 
   private static resolveDragMode(event: PointerEvent): MiddleDragMode {
@@ -187,8 +375,9 @@ class BlenderOrbitControls extends OrbitControls {
 
   /**
    * Rotates to a preset axis view, preserving the current zoom distance — matches Blender's
-   * numpad views. Relies on `enableDamping` to ease into position over the next few frames, the
-   * same mechanism a normal drag already uses, so no extra tweening is needed.
+   * numpad views. `rotateLeft`/`rotateUp` already recompute position + call `update()`
+   * themselves, applied instantly or eased depending on `enableDamping`, so no extra tweening
+   * is needed either way.
    */
   private snapToAxisView({ azimuth, polar }: AxisView): void {
     const currentPolar: number = super.getPolarAngle();
@@ -200,8 +389,31 @@ class BlenderOrbitControls extends OrbitControls {
     super.rotateLeft(-shortestAngleDelta(currentAzimuth, azimuth));
   }
 
+  /**
+   * While walking, the free-look camera transform is driven directly by `tickWalk` instead of
+   * `OrbitControls`' own orbit-around-a-target math — the two models are mutually exclusive, a
+   * camera can't be mid-orbit and mid-walk at once.
+   */
+  public override update(deltaTime?: number | null): boolean {
+    if (this.isWalking) {
+      this.tickWalk(deltaTime ?? 0);
+      return true;
+    }
+
+    return super.update(deltaTime);
+  }
+
   public override dispose(): void {
     window.removeEventListener("keydown", this.onAxisViewKey);
+    window.removeEventListener("keydown", this.onWalkToggleKey);
+    document.removeEventListener(
+      "pointerlockchange",
+      this.onPointerLockChange,
+    );
+    document.removeEventListener("pointermove", this.onWalkPointerMove);
+    document.removeEventListener("keydown", this.onWalkMoveKeyDown);
+    document.removeEventListener("keyup", this.onWalkMoveKeyUp);
+    document.removeEventListener("pointerdown", this.onWalkClick);
 
     if (this.domElement) {
       this.domElement.removeEventListener(

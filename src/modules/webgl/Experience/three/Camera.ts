@@ -45,6 +45,10 @@ class Camera implements Resizable, Updatable, Destroyable {
     return this.experience!.canvas;
   }
 
+  private get time() {
+    return this.experience!.time;
+  }
+
   constructor({ persistence }: CameraConstructor = {}) {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
@@ -87,7 +91,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public update(): void {
-    this.controls.update();
+    this.controls.update(this.time.deltaSeconds);
   }
 
   public destroy(): void {
