@@ -1,5 +1,6 @@
 import { Camera, MOUSE, Vector3 } from "three";
 
+import type { CursorHandle } from "@components/Cursor/Cursor";
 import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
 import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
 import { wrapValue } from "@/utils/numbers/math";
@@ -117,6 +118,10 @@ class MiddleDragNavigator extends PointerLockFeature {
       this.onMiddleButtonDown,
       { signal: this.lifetimeSignal },
     );
+  }
+
+  public attachCursorHandle(handle: CursorHandle): void {
+    this.virtualCursor.attachHandle(handle);
   }
 
   protected onPointerLockAcquired(): void {

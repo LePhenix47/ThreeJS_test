@@ -1,6 +1,7 @@
 import { Camera } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
+import type { CursorHandle } from "@components/Cursor/Cursor";
 import AxisViewSnapper from "@modules/webgl/Experience/three/AxisViewSnapper";
 import MiddleDragNavigator from "@modules/webgl/Experience/three/MiddleDragNavigator";
 import WalkController from "@modules/webgl/Experience/three/WalkController";
@@ -38,6 +39,11 @@ class BlenderOrbitControls extends OrbitControls {
     this.axisViewSnapper = new AxisViewSnapper(this);
     this.middleDragNavigator = new MiddleDragNavigator(this);
     this.walkController = new WalkController(this);
+  }
+
+  /** Forwards to the `VirtualCursor` `MiddleDragNavigator` drives during middle-drag. */
+  public attachCursorHandle(handle: CursorHandle): void {
+    this.middleDragNavigator.attachCursorHandle(handle);
   }
 
   /**

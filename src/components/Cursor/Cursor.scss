@@ -1,0 +1,30 @@
+@use "../../sass/utils/" as *;
+
+.cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+
+  translate: var(--_x, 0px) var(--_y, 0px);
+
+  &--hidden {
+    display: none;
+  }
+
+  // ? Real, extracted bitmap — any CSS size forces a scale that blurs or enlarges it past what
+  // ? the real OS cursor looks like. Its natural size already matches the real cursor
+  // ? pixel-for-pixel, so it's left alone; `pixelated` guards against the browser
+  // ? smooth-scaling it anyway on a fractional-DPI display.
+  &--windows {
+    image-rendering: pixelated;
+  }
+
+  // ? Mac/Ubuntu are vectors with no "native" pixel size, so a fixed display height is a free
+  // ? choice — width stays auto so each keeps its own aspect ratio.
+  &--vector {
+    height: 24px;
+    width: auto;
+  }
+}

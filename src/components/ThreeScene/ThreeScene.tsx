@@ -7,6 +7,8 @@ import { useLoadingStore } from "@/stores/useLoadingStore";
 import "./ThreeScene.scss";
 import Experience from "@modules/webgl/Experience/Experience";
 
+import Cursor from "@components/Cursor/Cursor";
+import type { CursorHandle } from "@components/Cursor/Cursor";
 import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
 
@@ -16,6 +18,7 @@ type ThreeSceneProps = {
 
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cursorHandleRef = useRef<CursorHandle>(null);
 
   function createLoadingManager(): THREE.LoadingManager {
     const { setLoading, setProgress } = useLoadingStore.getState().actions;
@@ -59,6 +62,11 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       sources: [...textures, ...models],
     });
 
+    const cursorHandle = cursorHandleRef.current;
+    if (cursorHandle) {
+      experience.camera.controls.attachCursorHandle(cursorHandle);
+    }
+
     return () => {
       experience.destroy();
     };
@@ -71,7 +79,10 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
   }, [setupThreeScene]);
 
   return (
-    <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
+    <>
+      <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
+      <Cursor ref={cursorHandleRef} />
+    </>
   );
 }
 
