@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
 
+import type { Destroyable } from "@/utils/types/lifecycle.type";
 import { shortestAngleDelta } from "@/utils/numbers/math";
 
 type AxisView = {
@@ -16,7 +17,7 @@ type AxisSnapHost = {
 };
 
 /** Numpad 1/3/7 (+Ctrl) axis-snap, Blender's own view shortcuts. */
-class AxisViewSnapper {
+class AxisViewSnapper implements Destroyable {
   public static readonly CONFIG = {
     // ? Keyed by `event.code`, or `Ctrl+${event.code}` for the opposite-side view. `azimuth:
     // ? null` means "leave horizontal orbit untouched" — at the poles (top/bottom) it has no
