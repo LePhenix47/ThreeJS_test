@@ -1,5 +1,7 @@
 import { Camera, Euler, MathUtils, MOUSE, Vector3 } from "three";
 
+import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
+
 type WalkHost = {
   readonly object: Camera;
   target: Vector3;
@@ -18,7 +20,7 @@ type WalkHost = {
  * layouts print different characters on the physical WASD key, but `code` tracks physical
  * position, so ZQSD-habituated and QWERTY users alike get the keys they expect.
  */
-class WalkController {
+class WalkController extends PointerLockFeature {
   public static readonly CONFIG = {
     // ? Units/second and radians/pixel — both starting guesses, depend on scene scale and feel,
     // ? expect to retune once tested.
@@ -37,10 +39,13 @@ class WalkController {
   // ? the walked-to position, matching this feature's original exit behavior.
   private pendingWalkExitConfirm = true;
   private readonly walkKeysPressed = new Set<string>();
-  private readonly lifetimeAbortController = new AbortController();
   // ? Re-created per walk session so `exitWalk` can drop all four of these listeners in one
   // ? call instead of pairing each with its own `removeEventListener`.
   private walkAbortController: AbortController | null = null;
+
+  protected get domElement(): HTMLElement | SVGElement | null {
+    return this.host.domElement;
+  }
 
   private readonly onWalkToggleKey = (event: KeyboardEvent): void => {
     if (event.code !== "KeyF" || !event.shiftKey || !this.host.domElement) {
@@ -60,23 +65,9 @@ class WalkController {
     // ? Rejects in a few real cases (no preceding user gesture, Firefox's brief cooldown after
     // ? an Esc exit) — `active` only flips once `pointerlockchange` actually confirms the lock,
     // ? so a rejection here just leaves orbit mode untouched instead of a broken state.
-    this.host.domElement.requestPointerLock()?.catch(() => {
-      console.warn("WalkController: pointer lock request was denied.");
+    this.requestLock(() => {
       this.pendingWalk = false;
     });
-  };
-
-  private readonly onPointerLockChange = (): void => {
-    const isLocked: boolean =
-      document.pointerLockElement === this.host.domElement;
-
-    if (isLocked) {
-      if (this.pendingWalk) this.enterWalk();
-      this.pendingWalk = false;
-      return;
-    }
-
-    if (this.active) this.exitWalk(this.pendingWalkExitConfirm);
   };
 
   private readonly onWalkPointerMove = (event: PointerEvent): void => {
@@ -123,16 +114,24 @@ class WalkController {
   };
 
   constructor(private readonly host: WalkHost) {
-    const { signal } = this.lifetimeAbortController;
+    super();
 
-    window.addEventListener("keydown", this.onWalkToggleKey, { signal });
-    document.addEventListener("pointerlockchange", this.onPointerLockChange, {
-      signal,
+    window.addEventListener("keydown", this.onWalkToggleKey, {
+      signal: this.lifetimeSignal,
     });
   }
 
   public get isActive(): boolean {
     return this.active;
+  }
+
+  protected onPointerLockAcquired(): void {
+    if (this.pendingWalk) this.enterWalk();
+    this.pendingWalk = false;
+  }
+
+  protected onPointerLockReleased(): void {
+    if (this.active) this.exitWalk(this.pendingWalkExitConfirm);
   }
 
   /**
@@ -229,8 +228,8 @@ class WalkController {
     this.host.object.position.add(moveDirection);
   }
 
-  public destroy(): void {
-    this.lifetimeAbortController.abort();
+  public override destroy(): void {
+    super.destroy();
     this.walkAbortController?.abort();
   }
 }

@@ -1,5 +1,6 @@
 import { Camera, MOUSE, Vector3 } from "three";
 
+import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
 import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
 import { wrapValue } from "@/utils/numbers/math";
 
@@ -32,7 +33,7 @@ type MiddleDragHost = {
  * hidden by the lock, and a `VirtualCursor` stands in for it, wrapping at the canvas edge instead
  * of clamping.
  */
-class MiddleDragNavigator {
+class MiddleDragNavigator extends PointerLockFeature {
   public static readonly CONFIG = {
     // ? Drag-based zoom/dolly have no native per-pixel formula to mirror — only the scroll wheel
     // ? does, tuned for its own much larger per-notch deltaY. These are starting points, expect
@@ -50,10 +51,13 @@ class MiddleDragNavigator {
   private readonly dragCursorPosition = { x: 0, y: 0 };
   private dragCanvasRect: DOMRect = new DOMRect();
   private readonly virtualCursor = new VirtualCursor();
-  private readonly lifetimeAbortController = new AbortController();
   // ? Re-created per drag session so `endDrag` can drop the pointermove/pointerup listeners in
   // ? one call instead of pairing each with its own `removeEventListener`.
   private dragAbortController: AbortController | null = null;
+
+  protected get domElement(): HTMLElement | SVGElement | null {
+    return this.host.domElement;
+  }
 
   private readonly onMiddleButtonDown = (event: PointerEvent): void => {
     const { domElement } = this.host;
@@ -72,22 +76,9 @@ class MiddleDragNavigator {
     this.dragCursorPosition.x = event.clientX - this.dragCanvasRect.left;
     this.dragCursorPosition.y = event.clientY - this.dragCanvasRect.top;
 
-    domElement.requestPointerLock()?.catch(() => {
-      console.warn("MiddleDragNavigator: pointer lock request was denied.");
+    this.requestLock(() => {
       this.pendingDragMode = null;
     });
-  };
-
-  private readonly onPointerLockChange = (): void => {
-    const isLocked: boolean =
-      document.pointerLockElement === this.host.domElement;
-
-    if (isLocked) {
-      if (this.pendingDragMode) this.enterDrag();
-      return;
-    }
-
-    if (this.dragMode) this.endDrag();
   };
 
   private readonly onDragPointerMove = (event: PointerEvent): void => {
@@ -119,16 +110,21 @@ class MiddleDragNavigator {
   };
 
   constructor(private readonly host: MiddleDragHost) {
-    const { signal } = this.lifetimeAbortController;
+    super();
 
     this.host.domElement?.addEventListener(
       "pointerdown",
       this.onMiddleButtonDown,
-      { signal },
+      { signal: this.lifetimeSignal },
     );
-    document.addEventListener("pointerlockchange", this.onPointerLockChange, {
-      signal,
-    });
+  }
+
+  protected onPointerLockAcquired(): void {
+    if (this.pendingDragMode) this.enterDrag();
+  }
+
+  protected onPointerLockReleased(): void {
+    if (this.dragMode) this.endDrag();
   }
 
   /**
@@ -248,8 +244,8 @@ class MiddleDragNavigator {
     return "rotate";
   }
 
-  public destroy(): void {
-    this.lifetimeAbortController.abort();
+  public override destroy(): void {
+    super.destroy();
     this.dragAbortController?.abort();
     this.virtualCursor.destroy();
   }
