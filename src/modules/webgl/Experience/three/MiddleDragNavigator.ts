@@ -1,0 +1,239 @@
+import { Camera, Vector3 } from "three";
+
+import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
+import { wrapValue } from "@/utils/numbers/math";
+
+type MiddleDragMode = "rotate" | "pan" | "zoom" | "dolly";
+
+type MiddleDragHost = {
+  readonly domElement: HTMLElement | SVGElement | null;
+  readonly object: Camera;
+  readonly target: Vector3;
+  rotateSpeed: number;
+  zoomSpeed: number;
+  enabled: boolean;
+  rotateLeft(angle: number): void;
+  rotateUp(angle: number): void;
+  pan(deltaX: number, deltaY: number): void;
+  dollyIn(scale: number): void;
+  dollyOut(scale: number): void;
+  getDistance(): number;
+  update(): boolean;
+};
+
+/**
+ * Middle-mouse drag for orbit/pan/zoom/dolly (plain/Shift/Ctrl/Shift+Ctrl), Blender's own
+ * viewport navigation. Dispatch is handled entirely by this class' own pointer listeners, not
+ * `mouseButtons` + `OrbitControls`' native dispatch — that only supports a binary flip (a
+ * modifier key swaps a button between two mapped actions), which can't represent four distinct
+ * actions on one button.
+ *
+ * Runs through Pointer Lock so the drag can continue past the screen edge: the real OS cursor is
+ * hidden by the lock, and a `VirtualCursor` stands in for it, wrapping at the canvas edge instead
+ * of clamping.
+ */
+class MiddleDragNavigator {
+  public static readonly CONFIG = {
+    // ? Drag-based zoom/dolly have no native per-pixel formula to mirror — only the scroll wheel
+    // ? does, tuned for its own much larger per-notch deltaY. These are starting points, expect
+    // ? to retune by feel once tested with a real mouse.
+    zoomDragSensitivity: 0.08,
+    dollyDragSensitivity: 0.003,
+  } as const;
+
+  private dragMode: MiddleDragMode | null = null;
+  private pendingDragMode: MiddleDragMode | null = null;
+  // ? Canvas-relative, not viewport-relative — wrapping happens within the canvas' own bounds,
+  // ? not the whole window. `dragCanvasRect` is a snapshot taken at drag start, used both to
+  // ? convert canvas-relative coordinates back to screen coordinates for `VirtualCursor` (which
+  // ? is `position: fixed`, i.e. viewport-relative) and as the wrap bounds themselves.
+  private readonly dragCursorPosition = { x: 0, y: 0 };
+  private dragCanvasRect: DOMRect = new DOMRect();
+  private readonly virtualCursor = new VirtualCursor();
+  private readonly lifetimeAbortController = new AbortController();
+  // ? Re-created per drag session so `endDrag` can drop the pointermove/pointerup listeners in
+  // ? one call instead of pairing each with its own `removeEventListener`.
+  private dragAbortController: AbortController | null = null;
+
+  private readonly onMiddleButtonDown = (event: PointerEvent): void => {
+    const { domElement } = this.host;
+    if (event.button !== 1 || !domElement || !this.host.enabled || this.dragMode) {
+      return;
+    }
+
+    event.preventDefault();
+    this.pendingDragMode = MiddleDragNavigator.resolveDragMode(event);
+    this.dragCanvasRect = domElement.getBoundingClientRect();
+    this.dragCursorPosition.x = event.clientX - this.dragCanvasRect.left;
+    this.dragCursorPosition.y = event.clientY - this.dragCanvasRect.top;
+
+    domElement.requestPointerLock()?.catch(() => {
+      console.warn("MiddleDragNavigator: pointer lock request was denied.");
+      this.pendingDragMode = null;
+    });
+  };
+
+  private readonly onPointerLockChange = (): void => {
+    const isLocked: boolean =
+      document.pointerLockElement === this.host.domElement;
+
+    if (isLocked) {
+      if (this.pendingDragMode) this.enterDrag();
+      return;
+    }
+
+    if (this.dragMode) this.endDrag();
+  };
+
+  private readonly onDragPointerMove = (event: PointerEvent): void => {
+    if (!this.dragMode) return;
+
+    const { movementX, movementY } = event;
+    const { dragCanvasRect } = this;
+
+    this.dragCursorPosition.x = wrapValue(
+      this.dragCursorPosition.x + movementX,
+      dragCanvasRect.width,
+    );
+    this.dragCursorPosition.y = wrapValue(
+      this.dragCursorPosition.y + movementY,
+      dragCanvasRect.height,
+    );
+    this.virtualCursor.setPosition(
+      dragCanvasRect.left + this.dragCursorPosition.x,
+      dragCanvasRect.top + this.dragCursorPosition.y,
+    );
+
+    const dragHandlers: Record<MiddleDragMode, () => void> = {
+      rotate: () => this.dragRotate(movementX, movementY),
+      pan: () => this.host.pan(movementX, movementY),
+      zoom: () => this.dragZoom(movementY),
+      dolly: () => this.dragDolly(movementY),
+    };
+
+    dragHandlers[this.dragMode]();
+  };
+
+  private readonly onDragPointerUp = (): void => {
+    if (!this.dragMode) return;
+
+    document.exitPointerLock();
+  };
+
+  constructor(private readonly host: MiddleDragHost) {
+    const { signal } = this.lifetimeAbortController;
+
+    this.host.domElement?.addEventListener(
+      "pointerdown",
+      this.onMiddleButtonDown,
+      { signal },
+    );
+    document.addEventListener("pointerlockchange", this.onPointerLockChange, {
+      signal,
+    });
+  }
+
+  /**
+   * Pointer lock just succeeded. Disables native dispatch — `OrbitControls`' native pointerdown
+   * still tries `setPointerCapture` regardless of `mouseButtons`, which throws once the pointer
+   * is locked — and shows the `VirtualCursor` where the real cursor was when the drag started.
+   */
+  private enterDrag(): void {
+    if (!this.pendingDragMode) return;
+
+    this.dragMode = this.pendingDragMode;
+    this.pendingDragMode = null;
+    this.host.enabled = false;
+    this.virtualCursor.show(
+      this.dragCanvasRect.left + this.dragCursorPosition.x,
+      this.dragCanvasRect.top + this.dragCursorPosition.y,
+    );
+
+    const dragAbortController = new AbortController();
+    const { signal } = dragAbortController;
+    document.addEventListener("pointermove", this.onDragPointerMove, {
+      signal,
+    });
+    document.addEventListener("pointerup", this.onDragPointerUp, { signal });
+    this.dragAbortController = dragAbortController;
+  }
+
+  private endDrag(): void {
+    this.dragMode = null;
+    this.host.enabled = true;
+    this.virtualCursor.hide();
+    this.dragAbortController?.abort();
+    this.dragAbortController = null;
+  }
+
+  private dragRotate(movementX: number, movementY: number): void {
+    const { domElement } = this.host;
+    if (!domElement) return;
+
+    const { clientHeight } = domElement;
+    const twoPi = Math.PI * 2;
+
+    this.host.rotateLeft(
+      (twoPi * movementX * this.host.rotateSpeed) / clientHeight,
+    );
+    this.host.rotateUp(
+      (twoPi * movementY * this.host.rotateSpeed) / clientHeight,
+    );
+  }
+
+  // ? Mirrors the scroll wheel's own dolly-scale formula, just fed a drag delta instead of a
+  // ? wheel notch. Moving up (negative movementY) zooms in, matching Blender's Ctrl+MMB feel.
+  private dragZoom(movementY: number): void {
+    const { zoomDragSensitivity } = MiddleDragNavigator.CONFIG;
+    const scale = Math.pow(
+      0.95,
+      this.host.zoomSpeed * Math.abs(movementY) * zoomDragSensitivity,
+    );
+
+    if (movementY < 0) {
+      this.host.dollyIn(scale);
+    } else if (movementY > 0) {
+      this.host.dollyOut(scale);
+    }
+  }
+
+  /**
+   * Translates the camera and its target together along the view direction, distance-to-target
+   * held constant — Blender's Dolly. Unlike zoom, there's no pivot to stop at, since the pivot
+   * moves with the camera instead of staying fixed.
+   */
+  private dragDolly(movementY: number): void {
+    if (movementY === 0) return;
+
+    const { dollyDragSensitivity } = MiddleDragNavigator.CONFIG;
+    const { object: camera, target } = this.host;
+
+    const distance: number = this.host.getDistance();
+    const forward: Vector3 = new Vector3()
+      .subVectors(target, camera.position)
+      .normalize();
+
+    const amount: number = -movementY * distance * dollyDragSensitivity;
+
+    camera.position.addScaledVector(forward, amount);
+    target.addScaledVector(forward, amount);
+
+    this.host.update();
+  }
+
+  private static resolveDragMode(event: PointerEvent): MiddleDragMode {
+    if (event.shiftKey && event.ctrlKey) return "dolly";
+    if (event.ctrlKey) return "zoom";
+    if (event.shiftKey) return "pan";
+
+    return "rotate";
+  }
+
+  public destroy(): void {
+    this.lifetimeAbortController.abort();
+    this.dragAbortController?.abort();
+    this.virtualCursor.destroy();
+  }
+}
+
+export default MiddleDragNavigator;
