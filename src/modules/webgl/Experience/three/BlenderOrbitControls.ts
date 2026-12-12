@@ -1,4 +1,4 @@
-import { Camera, MOUSE } from "three";
+import { Camera, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
 import { shortestAngleDelta } from "@/utils/numbers/math";
@@ -8,17 +8,19 @@ type AxisView = {
   readonly polar: number;
 };
 
+type MiddleDragMode = "rotate" | "pan" | "zoom" | "dolly";
+
 /**
- * `OrbitControls` with Blender's viewport navigation layered on top: middle-mouse to orbit,
- * numpad axis-snap views. Built entirely on `OrbitControls`' public API (`mouseButtons`,
- * `rotateLeft`, `rotateUp`, `getPolarAngle`, `getAzimuthalAngle`) — no private internals
- * touched, so it stays stable across three.js upgrades.
+ * `OrbitControls` with Blender's viewport navigation layered on top: middle-mouse drag for
+ * orbit/pan/zoom/dolly (plain/Shift/Ctrl/Shift+Ctrl), numpad axis-snap views. Built on
+ * `OrbitControls`' public API (`pan`, `rotateLeft`, `rotateUp`, `dollyIn`, `dollyOut`,
+ * `getPolarAngle`, `getAzimuthalAngle`, `getDistance`, `object`, `target`) — no private
+ * internals touched, so it stays stable across three.js upgrades.
  *
- * Shift+middle-mouse pans without any extra wiring here — `OrbitControls`' own mousedown dispatch
- * already flips a `MOUSE.ROTATE`-mapped button to pan when a modifier key is held. Mutating
- * `mouseButtons.MIDDLE` ourselves on shift keydown/keyup would collide with that: the matching
- * `MOUSE.PAN` branch in the same dispatch flips modifier+pan back to rotate, so a self-managed
- * toggle and the library's own check fight over the same keypress.
+ * The middle button's dispatch is handled entirely by this class' own pointer listeners, not
+ * `mouseButtons` + `OrbitControls`' native dispatch. That dispatch only supports a binary flip
+ * (a modifier key swaps a button between two mapped actions), which can't represent four distinct
+ * actions on one button.
  */
 class BlenderOrbitControls extends OrbitControls {
   public static readonly CONFIG = {
@@ -33,7 +35,14 @@ class BlenderOrbitControls extends OrbitControls {
       ["Numpad7", { azimuth: null, polar: 0 }], // Top
       ["Ctrl+Numpad7", { azimuth: null, polar: Math.PI }], // Bottom
     ]),
+    // ? Drag-based zoom/dolly have no native per-pixel formula to mirror — only the scroll wheel
+    // ? does, tuned for its own much larger per-notch deltaY. These are starting points, expect
+    // ? to retune by feel once tested with a real mouse.
+    zoomDragSensitivity: 0.08,
+    dollyDragSensitivity: 0.003,
   } as const;
+
+  private dragMode: MiddleDragMode | null = null;
 
   private readonly onAxisViewKey = (event: KeyboardEvent): void => {
     const key: string = event.ctrlKey ? `Ctrl+${event.code}` : event.code;
@@ -46,23 +55,134 @@ class BlenderOrbitControls extends OrbitControls {
     this.snapToAxisView(view);
   };
 
+  private readonly onMiddleButtonDown = (event: PointerEvent): void => {
+    if (event.button !== 1 || !this.domElement) return;
+
+    event.preventDefault();
+    this.dragMode = BlenderOrbitControls.resolveDragMode(event);
+
+    this.domElement.ownerDocument.addEventListener(
+      "pointermove",
+      this.onMiddleButtonMove,
+    );
+    this.domElement.ownerDocument.addEventListener(
+      "pointerup",
+      this.onMiddleButtonUp,
+    );
+  };
+
+  private readonly onMiddleButtonMove = (event: PointerEvent): void => {
+    if (!this.dragMode) return;
+
+    const { movementX, movementY } = event;
+
+    const dragHandlers: Record<MiddleDragMode, () => void> = {
+      rotate: () => this.dragRotate(movementX, movementY),
+      pan: () => super.pan(movementX, movementY),
+      zoom: () => this.dragZoom(movementY),
+      dolly: () => this.dragDolly(movementY),
+    };
+
+    dragHandlers[this.dragMode]();
+  };
+
+  private readonly onMiddleButtonUp = (): void => {
+    this.dragMode = null;
+    if (!this.domElement) return;
+
+    this.domElement.ownerDocument.removeEventListener(
+      "pointermove",
+      this.onMiddleButtonMove,
+    );
+    this.domElement.ownerDocument.removeEventListener(
+      "pointerup",
+      this.onMiddleButtonUp,
+    );
+  };
+
   constructor(
     object: Camera,
     domElement: HTMLElement | SVGElement | null = null,
   ) {
     super(object, domElement);
 
-    // ? Blender: MMB orbits, Shift+MMB pans. LMB/RMB are tool/selection clicks in Blender, not
-    // ? camera navigation, so they're freed up here instead of rotating/panning by default.
+    // ? LMB/RMB are tool/selection clicks in Blender, not camera navigation, so they're freed up
+    // ? here instead of rotating/panning by default. MIDDLE is left unmapped on purpose — see the
+    // ? class doc comment, its dispatch is handled below instead of through `mouseButtons`.
     this.mouseButtons.LEFT = null;
-    this.mouseButtons.MIDDLE = MOUSE.ROTATE;
+    this.mouseButtons.MIDDLE = null;
     this.mouseButtons.RIGHT = null;
 
     this.setBlenderKeyBindings();
+    this.setMiddleButtonBindings();
   }
 
   private setBlenderKeyBindings(): void {
     window.addEventListener("keydown", this.onAxisViewKey);
+  }
+
+  private setMiddleButtonBindings(): void {
+    if (!this.domElement) return;
+
+    this.domElement.addEventListener("pointerdown", this.onMiddleButtonDown);
+  }
+
+  private static resolveDragMode(event: PointerEvent): MiddleDragMode {
+    if (event.shiftKey && event.ctrlKey) return "dolly";
+    if (event.ctrlKey) return "zoom";
+    if (event.shiftKey) return "pan";
+
+    return "rotate";
+  }
+
+  private dragRotate(movementX: number, movementY: number): void {
+    if (!this.domElement) return;
+
+    const { clientHeight } = this.domElement;
+    const twoPi = Math.PI * 2;
+
+    super.rotateLeft((twoPi * movementX * this.rotateSpeed) / clientHeight);
+    super.rotateUp((twoPi * movementY * this.rotateSpeed) / clientHeight);
+  }
+
+  // ? Mirrors the scroll wheel's own dolly-scale formula, just fed a drag delta instead of a
+  // ? wheel notch. Moving up (negative movementY) zooms in, matching Blender's Ctrl+MMB feel.
+  private dragZoom(movementY: number): void {
+    const { zoomDragSensitivity } = BlenderOrbitControls.CONFIG;
+    const scale = Math.pow(
+      0.95,
+      this.zoomSpeed * Math.abs(movementY) * zoomDragSensitivity,
+    );
+
+    if (movementY < 0) {
+      super.dollyIn(scale);
+    } else if (movementY > 0) {
+      super.dollyOut(scale);
+    }
+  }
+
+  /**
+   * Translates the camera and its target together along the view direction, distance-to-target
+   * held constant — Blender's Dolly. Unlike zoom, there's no pivot to stop at, since the pivot
+   * moves with the camera instead of staying fixed.
+   */
+  private dragDolly(movementY: number): void {
+    if (movementY === 0) return;
+
+    const { dollyDragSensitivity } = BlenderOrbitControls.CONFIG;
+    const { object: camera, target } = this;
+
+    const distance: number = super.getDistance();
+    const forward: Vector3 = new Vector3()
+      .subVectors(target, camera.position)
+      .normalize();
+
+    const amount: number = -movementY * distance * dollyDragSensitivity;
+
+    camera.position.addScaledVector(forward, amount);
+    target.addScaledVector(forward, amount);
+
+    this.update();
   }
 
   /**
@@ -82,6 +202,21 @@ class BlenderOrbitControls extends OrbitControls {
 
   public override dispose(): void {
     window.removeEventListener("keydown", this.onAxisViewKey);
+
+    if (this.domElement) {
+      this.domElement.removeEventListener(
+        "pointerdown",
+        this.onMiddleButtonDown,
+      );
+      this.domElement.ownerDocument.removeEventListener(
+        "pointermove",
+        this.onMiddleButtonMove,
+      );
+      this.domElement.ownerDocument.removeEventListener(
+        "pointerup",
+        this.onMiddleButtonUp,
+      );
+    }
 
     super.dispose();
   }
