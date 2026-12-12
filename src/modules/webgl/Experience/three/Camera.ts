@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/Addons.js";
 
+import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
 import Experience, {
   Destroyable,
   Resizable,
@@ -33,7 +33,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   } as const;
 
   public instance: THREE.PerspectiveCamera;
-  public controls: OrbitControls;
+  public controls: BlenderOrbitControls;
   private readonly experience: Experience | null;
   private cleanupPersistence: (() => void) | null = null;
 
@@ -75,8 +75,8 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private setControls(): void {
-    const controls = new OrbitControls(this.instance, this.canvas);
-    controls.enableDamping = true;
+    const controls = new BlenderOrbitControls(this.instance, this.canvas);
+    controls.enableDamping = false;
 
     this.controls = controls;
   }

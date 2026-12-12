@@ -18,3 +18,18 @@ export function distance(
 
   return noSqrt ? squared : Math.sqrt(squared);
 }
+
+/**
+ * The signed angle (radians) to add to `from` to reach `to`, taking the shorter way around the
+ * circle. Plain subtraction breaks once an angle has wrapped past a full turn — a camera azimuth
+ * with no min/max limit set can keep growing past ±PI the longer it orbits one direction.
+ */
+export function shortestAngleDelta(from: number, to: number): number {
+  const twoPi: number = Math.PI * 2;
+
+  let delta: number = (to - from) % twoPi;
+  if (delta > Math.PI) delta -= twoPi;
+  if (delta < -Math.PI) delta += twoPi;
+
+  return delta;
+}
