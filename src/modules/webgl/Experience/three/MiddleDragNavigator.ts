@@ -104,14 +104,7 @@ class MiddleDragNavigator {
       dragCanvasRect.top + this.dragCursorPosition.y,
     );
 
-    const dragHandlers: Record<MiddleDragMode, () => void> = {
-      rotate: () => this.dragRotate(movementX, movementY),
-      pan: () => this.host.pan(movementX, movementY),
-      zoom: () => this.dragZoom(movementY),
-      dolly: () => this.dragDolly(movementY),
-    };
-
-    dragHandlers[this.dragMode]();
+    this.dispatchDrag(this.dragMode, movementX, movementY);
   };
 
   private readonly onDragPointerUp = (): void => {
@@ -164,6 +157,27 @@ class MiddleDragNavigator {
     this.virtualCursor.hide();
     this.dragAbortController?.abort();
     this.dragAbortController = null;
+  }
+
+  private dispatchDrag(
+    mode: MiddleDragMode,
+    movementX: number,
+    movementY: number,
+  ): void {
+    switch (mode) {
+      case "rotate":
+        this.dragRotate(movementX, movementY);
+        return;
+      case "pan":
+        this.host.pan(movementX, movementY);
+        return;
+      case "zoom":
+        this.dragZoom(movementY);
+        return;
+      case "dolly":
+        this.dragDolly(movementY);
+        return;
+    }
   }
 
   private dragRotate(movementX: number, movementY: number): void {
