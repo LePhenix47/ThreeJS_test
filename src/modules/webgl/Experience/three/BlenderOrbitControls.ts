@@ -294,13 +294,17 @@ class BlenderOrbitControls extends OrbitControls {
     this.update();
   }
 
+  // ? Forward/back follows the full look direction (pitch included), so looking up/down and
+  // ? moving forward climbs/descends — free-fly, not ground-walking. Strafe stays yaw-only;
+  // ? tilting sideways movement with pitch would feel wrong even in free-fly.
   private tickWalk(deltaSeconds: number): void {
     const { walkSpeed } = BlenderOrbitControls.CONFIG;
-    const { walkKeysPressed, walkYaw } = this;
+    const { walkKeysPressed, walkYaw, walkPitch } = this;
     if (walkKeysPressed.size === 0) return;
 
+    const lookDirection: Euler = new Euler(walkPitch, walkYaw, 0, "YXZ");
     const yawOnly: Euler = new Euler(0, walkYaw, 0, "YXZ");
-    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(yawOnly);
+    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(lookDirection);
     const right: Vector3 = new Vector3(1, 0, 0).applyEuler(yawOnly);
 
     const moveDirection: Vector3 = new Vector3();
@@ -406,10 +410,7 @@ class BlenderOrbitControls extends OrbitControls {
   public override dispose(): void {
     window.removeEventListener("keydown", this.onAxisViewKey);
     window.removeEventListener("keydown", this.onWalkToggleKey);
-    document.removeEventListener(
-      "pointerlockchange",
-      this.onPointerLockChange,
-    );
+    document.removeEventListener("pointerlockchange", this.onPointerLockChange);
     document.removeEventListener("pointermove", this.onWalkPointerMove);
     document.removeEventListener("keydown", this.onWalkMoveKeyDown);
     document.removeEventListener("keyup", this.onWalkMoveKeyUp);
