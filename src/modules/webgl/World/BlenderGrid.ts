@@ -42,6 +42,17 @@ class BlenderGrid implements Destroyable {
     return this.experience!.debug;
   }
 
+  private static setGridColor(grid: THREE.GridHelper, hex: string): void {
+    const { r, g, b } = new THREE.Color(hex);
+    const colorAttribute = grid.geometry.attributes
+      .color as THREE.BufferAttribute;
+
+    for (let i = 0; i < colorAttribute.count; i++) {
+      colorAttribute.setXYZ(i, r, g, b);
+    }
+    colorAttribute.needsUpdate = true;
+  }
+
   constructor() {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
@@ -84,17 +95,6 @@ class BlenderGrid implements Destroyable {
   public setPosition(position: THREE.Vector3): void {
     this.smallGrid.position.copy(position);
     this.bigGrid.position.copy(position);
-  }
-
-  private static setGridColor(grid: THREE.GridHelper, hex: string): void {
-    const { r, g, b } = new THREE.Color(hex);
-    const colorAttribute = grid.geometry.attributes
-      .color as THREE.BufferAttribute;
-
-    for (let i = 0; i < colorAttribute.count; i++) {
-      colorAttribute.setXYZ(i, r, g, b);
-    }
-    colorAttribute.needsUpdate = true;
   }
 
   private addDebugFolders(): void {
