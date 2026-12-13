@@ -57,7 +57,8 @@ class BlenderGrid implements Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    this.setGrids();
+    this.setSmallGrid();
+    this.setBigGrid();
 
     this.scene.add(this.smallGrid, this.bigGrid);
 
@@ -68,28 +69,41 @@ class BlenderGrid implements Destroyable {
     console.log("BlenderGrid");
   }
 
-  private setGrids(): void {
-    const { size, smallCellSize, bigCellSize } = BlenderGrid.CONFIG;
-    const { visible, colorSmall, colorBig } = this.DEBUG_DEFAULTS;
+  private setBigGrid(): void {
+    const { size, bigCellSize } = BlenderGrid.CONFIG;
+    const { visible, colorBig } = this.DEBUG_DEFAULTS;
+
+    const bigSubdivisions: number = size / bigCellSize;
+
+    const bigGrid = new THREE.GridHelper(
+      size,
+      bigSubdivisions,
+      colorBig,
+      colorBig,
+    );
+
+    bigGrid.visible = visible;
+    bigGrid.renderOrder = 0.5; // * useful to avoid the small grid hiding the big grid
+
+    this.bigGrid = bigGrid;
+  }
+
+  private setSmallGrid(): void {
+    const { size, smallCellSize } = BlenderGrid.CONFIG;
+    const { visible, colorSmall } = this.DEBUG_DEFAULTS;
+
+    const smallSubdivisions: number = size / smallCellSize;
 
     const smallGrid = new THREE.GridHelper(
       size,
-      size / smallCellSize,
+      smallSubdivisions,
       colorSmall,
       colorSmall,
-    );
-    const bigGrid = new THREE.GridHelper(
-      size,
-      size / bigCellSize,
-      colorBig,
-      colorBig,
     );
 
     smallGrid.visible = visible;
-    bigGrid.visible = visible;
 
     this.smallGrid = smallGrid;
-    this.bigGrid = bigGrid;
   }
 
   public setPosition(position: THREE.Vector3): void {
@@ -127,11 +141,20 @@ class BlenderGrid implements Destroyable {
     });
   }
 
-  public destroy(): void {
+  private destroySmallGrid(): void {
     this.smallGrid.geometry.dispose();
-    (this.smallGrid.material as THREE.Material).dispose();
+    this.smallGrid.material.dispose();
+  }
+
+  private destroyBigGrid(): void {
     this.bigGrid.geometry.dispose();
-    (this.bigGrid.material as THREE.Material).dispose();
+    this.bigGrid.material.dispose();
+  }
+
+  public destroy(): void {
+    this.destroyBigGrid();
+    this.destroySmallGrid();
+
     this.scene.remove(this.smallGrid, this.bigGrid);
     this.guiRegistry?.dispose();
   }
