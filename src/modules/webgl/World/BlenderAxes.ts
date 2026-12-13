@@ -150,6 +150,7 @@ class BlenderAxes implements Updatable, Destroyable {
       vertexColors: true,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       toneMapped: false,
     }) as TypedShaderMaterial<BlenderAxesUniforms>;
   }
@@ -157,8 +158,15 @@ class BlenderAxes implements Updatable, Destroyable {
   private setLines(): void {
     const lines = new THREE.LineSegments(this.geometry, this.material);
     lines.visible = this.DEBUG_DEFAULTS.visible;
+    // * Draw after the grid regardless of distance, so the small Y offset from it
+    // * doesn't have to survive depth-buffer precision loss far from the camera.
+    lines.renderOrder = 1;
 
     this.lines = lines;
+  }
+
+  public setPosition(position: THREE.Vector3): void {
+    this.lines.position.copy(position);
   }
 
   public update(): void {

@@ -21,7 +21,10 @@ class World implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "world-gui-state",
     gridHelper: {
-      yShift: 0.01, // ? To avoid z fighting
+      yShift: 0.01, // ? To avoid z fighting with the floor
+    },
+    axisHelper: {
+      yShift: 0.02, // ? To avoid z fighting with the grid
     },
   } as const;
 
@@ -73,11 +76,11 @@ class World implements Updatable, Destroyable {
       helpersPosZ: z,
     } = this.guiRegistry?.state || this.DEBUG_DEFAULTS;
 
-    const { yShift } = World.CONFIG.gridHelper;
+    const { yShift: gridYShift } = World.CONFIG.gridHelper;
+    const { yShift: axisYShift } = World.CONFIG.axisHelper;
 
-    const position = new THREE.Vector3(x, y + yShift, z);
-
-    this.blenderGrid?.setPosition(position);
+    this.blenderGrid?.setPosition(new THREE.Vector3(x, y + gridYShift, z));
+    this.blenderAxes?.setPosition(new THREE.Vector3(x, y + axisYShift, z));
   };
 
   private addDebugFolders(): void {
