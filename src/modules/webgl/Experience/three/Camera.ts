@@ -10,6 +10,7 @@ import Experience, {
 import { WebStorage } from "@lephenix47/webstorage-utility";
 import Debounce from "@/utils/classes/debounce";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type CameraDebounceSaveState = {
   position: THREE.Vector3Like;
@@ -91,7 +92,7 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.instance = this.perspectiveCamera;
     this.setControls();
 
-    window.addEventListener("keydown", this.onToggleProjectionKey);
+    KeyBindings.instance!.on(InputAction.ToggleProjection, this.onToggleProjection);
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
@@ -149,11 +150,7 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.controls = controls;
   }
 
-  private onToggleProjectionKey = (event: KeyboardEvent): void => {
-    if (event.code !== "Numpad5") return;
-
-    event.preventDefault();
-
+  private readonly onToggleProjection = (): void => {
     const { state } = this.guiRegistry;
     state.isPerspective = !state.isPerspective;
   };
@@ -211,7 +208,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public destroy(): void {
-    window.removeEventListener("keydown", this.onToggleProjectionKey);
+    KeyBindings.instance?.off(InputAction.ToggleProjection);
     this.cleanupPersistence?.();
     this.controls.dispose();
   }

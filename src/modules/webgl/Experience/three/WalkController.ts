@@ -1,6 +1,7 @@
 import { Camera, Euler, MathUtils, MOUSE, Vector3 } from "three";
 
 import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
+import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type WalkHost = {
   readonly object: Camera;
@@ -16,9 +17,9 @@ type WalkHost = {
  * camera's transform directly (free-look has no orbit target), so callers must route `update()`
  * through `tick()` while `isActive` instead of running their own orbit math.
  *
- * Movement/look keys are read by `event.code`, not `event.key` — AZERTY and other non-QWERTY
- * layouts print different characters on the physical WASD key, but `code` tracks physical
- * position, so ZQSD-habituated and QWERTY users alike get the keys they expect.
+ * Toggle and movement are both read through {@link KeyBindings} — toggling via its one-shot
+ * `on()` dispatch, movement via its continuously-tracked `isHeld()`, so both stay remappable
+ * through the same debug GUI instead of this class matching raw `event.code` itself.
  */
 class WalkController extends PointerLockFeature {
   public static readonly CONFIG = {
@@ -26,7 +27,6 @@ class WalkController extends PointerLockFeature {
     // ? expect to retune once tested.
     walkSpeed: 4,
     walkLookSensitivity: 0.0025,
-    walkMoveCodes: new Set(["KeyW", "KeyA", "KeyS", "KeyD"]),
   } as const;
 
   private active = false;
@@ -38,21 +38,16 @@ class WalkController extends PointerLockFeature {
   // ? Default true so Esc/blur/toggle-key exits (none of which go through `onWalkClick`) keep
   // ? the walked-to position, matching this feature's original exit behavior.
   private pendingWalkExitConfirm = true;
-  private readonly walkKeysPressed = new Set<string>();
-  // ? Re-created per walk session so `exitWalk` can drop all four of these listeners in one
-  // ? call instead of pairing each with its own `removeEventListener`.
+  // ? Re-created per walk session so `exitWalk` can drop both of these listeners in one call
+  // ? instead of pairing each with its own `removeEventListener`.
   private walkAbortController: AbortController | null = null;
 
   protected get domElement(): HTMLElement | SVGElement | null {
     return this.host.domElement;
   }
 
-  private readonly onWalkToggleKey = (event: KeyboardEvent): void => {
-    if (event.code !== "KeyF" || !event.shiftKey || !this.host.domElement) {
-      return;
-    }
-
-    event.preventDefault();
+  private readonly onToggleWalk = (): void => {
+    if (!this.host.domElement) return;
 
     if (this.active) {
       document.exitPointerLock();
@@ -89,16 +84,6 @@ class WalkController extends PointerLockFeature {
     );
   };
 
-  private readonly onWalkMoveKeyDown = (event: KeyboardEvent): void => {
-    if (!WalkController.CONFIG.walkMoveCodes.has(event.code)) return;
-
-    this.walkKeysPressed.add(event.code);
-  };
-
-  private readonly onWalkMoveKeyUp = (event: KeyboardEvent): void => {
-    this.walkKeysPressed.delete(event.code);
-  };
-
   /**
    * Left click confirms the walk (keeps the flown-to position), right click cancels it (snaps
    * back to wherever the camera was before walking started), matching Blender's own Walk/Fly
@@ -116,9 +101,7 @@ class WalkController extends PointerLockFeature {
   constructor(private readonly host: WalkHost) {
     super();
 
-    window.addEventListener("keydown", this.onWalkToggleKey, {
-      signal: this.lifetimeSignal,
-    });
+    KeyBindings.instance!.on(InputAction.ToggleWalk, this.onToggleWalk);
   }
 
   public get isActive(): boolean {
@@ -156,15 +139,11 @@ class WalkController extends PointerLockFeature {
     this.walkPitch = x;
     this.walkYaw = y;
 
-    this.walkKeysPressed.clear();
-
     const walkAbortController = new AbortController();
     const { signal } = walkAbortController;
     document.addEventListener("pointermove", this.onWalkPointerMove, {
       signal,
     });
-    document.addEventListener("keydown", this.onWalkMoveKeyDown, { signal });
-    document.addEventListener("keyup", this.onWalkMoveKeyUp, { signal });
     document.addEventListener("pointerdown", this.onWalkClick, { signal });
     this.walkAbortController = walkAbortController;
   }
@@ -185,7 +164,6 @@ class WalkController extends PointerLockFeature {
     this.host.enabled = true;
     this.walkAbortController?.abort();
     this.walkAbortController = null;
-    this.walkKeysPressed.clear();
 
     if (!confirm) {
       this.host.object.position.copy(this.preWalkPosition);
@@ -208,8 +186,14 @@ class WalkController extends PointerLockFeature {
   // ? tilting sideways movement with pitch would feel wrong even in free-fly.
   public tick(deltaSeconds: number): void {
     const { walkSpeed } = WalkController.CONFIG;
-    const { walkKeysPressed, walkYaw, walkPitch } = this;
-    if (walkKeysPressed.size === 0) return;
+    const { walkYaw, walkPitch } = this;
+    const keyBindings = KeyBindings.instance!;
+
+    const movingForward = keyBindings.isHeld(InputAction.MoveForward);
+    const movingBack = keyBindings.isHeld(InputAction.MoveBack);
+    const movingRight = keyBindings.isHeld(InputAction.MoveRight);
+    const movingLeft = keyBindings.isHeld(InputAction.MoveLeft);
+    if (!movingForward && !movingBack && !movingRight && !movingLeft) return;
 
     const lookDirection: Euler = new Euler(walkPitch, walkYaw, 0, "YXZ");
     const yawOnly: Euler = new Euler(0, walkYaw, 0, "YXZ");
@@ -217,10 +201,10 @@ class WalkController extends PointerLockFeature {
     const right: Vector3 = new Vector3(1, 0, 0).applyEuler(yawOnly);
 
     const moveDirection: Vector3 = new Vector3();
-    if (walkKeysPressed.has("KeyW")) moveDirection.add(forward);
-    if (walkKeysPressed.has("KeyS")) moveDirection.sub(forward);
-    if (walkKeysPressed.has("KeyD")) moveDirection.add(right);
-    if (walkKeysPressed.has("KeyA")) moveDirection.sub(right);
+    if (movingForward) moveDirection.add(forward);
+    if (movingBack) moveDirection.sub(forward);
+    if (movingRight) moveDirection.add(right);
+    if (movingLeft) moveDirection.sub(right);
 
     if (moveDirection.lengthSq() === 0) return;
 
@@ -231,6 +215,7 @@ class WalkController extends PointerLockFeature {
   public override destroy(): void {
     super.destroy();
     this.walkAbortController?.abort();
+    KeyBindings.instance?.off(InputAction.ToggleWalk);
   }
 }
 
