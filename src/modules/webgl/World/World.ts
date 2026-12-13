@@ -5,11 +5,11 @@ import Experience, {
 import Environment from "./Environment";
 import Floor from "./Floor";
 import BlenderFog from "./BlenderFog";
+import BlenderAxes from "./BlenderAxes";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 
 type WorldState = {
-  axisHelperVisible: boolean;
   gridHelperVisible: boolean;
   helpersPosX: number;
   helpersPosY: number;
@@ -20,10 +20,6 @@ type WorldState = {
 class World implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "world-gui-state",
-    axisHelper: {
-      size: 3,
-      yShift: 0.02, // ? To avoid z fighting
-    },
     gridHelper: {
       size: 1_000,
       subdivisions: 1_000,
@@ -35,12 +31,11 @@ class World implements Updatable, Destroyable {
   public environment?: Environment;
   public floor?: Floor;
   public fog?: BlenderFog;
-  private axisHelper: THREE.AxesHelper;
+  public blenderAxes?: BlenderAxes;
   private gridHelper: THREE.GridHelper;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
 
   private readonly DEBUG_DEFAULTS: WorldState = {
-    axisHelperVisible: false,
     gridHelperVisible: false,
     helpersPosX: 0,
     helpersPosY: 0,
@@ -67,6 +62,7 @@ class World implements Updatable, Destroyable {
     this.fog = fog;
     this.floor = new Floor(fog);
     this.environment = new Environment();
+    this.blenderAxes = new BlenderAxes();
     this.setHelpers();
 
     if (this.debug?.isActive) {
@@ -74,16 +70,6 @@ class World implements Updatable, Destroyable {
     }
 
     console.log("World");
-  }
-
-  private setAxisHelper(): void {
-    const { size } = World.CONFIG.axisHelper;
-    const axisHelper = new THREE.AxesHelper(size);
-
-    const { axisHelperVisible } = this.DEBUG_DEFAULTS;
-    axisHelper.visible = axisHelperVisible;
-
-    this.axisHelper = axisHelper;
   }
 
   private setGridHelper() {
@@ -103,44 +89,19 @@ class World implements Updatable, Destroyable {
       helpersPosZ: z,
     } = this.guiRegistry?.state || this.DEBUG_DEFAULTS;
 
-    const { axisHelper, gridHelper } = World.CONFIG;
+    const { yShift } = World.CONFIG.gridHelper;
 
-    const position = new THREE.Vector3(x, y, z);
+    const position = new THREE.Vector3(x, y + yShift, z);
 
-    this.updateHelperPosition("axis", position, axisHelper.yShift);
-    this.updateHelperPosition("grid", position, gridHelper.yShift);
+    this.gridHelper.position.copy(position);
   };
 
-  private updateHelperPosition(
-    helperType: "axis" | "grid",
-    position: THREE.Vector3,
-    offset: number = 0,
-  ): void {
-    const newPosition: THREE.Vector3 = structuredClone(position);
-    newPosition.y += offset;
-
-    switch (helperType) {
-      case "axis": {
-        this.axisHelper.position.copy(newPosition);
-        break;
-      }
-      case "grid": {
-        this.gridHelper.position.copy(newPosition);
-        break;
-      }
-
-      default:
-        break;
-    }
-  }
-
   private setHelpers(): void {
-    this.setAxisHelper();
     this.setGridHelper();
 
     this.updateHelpersPositions();
 
-    this.scene.add(this.axisHelper, this.gridHelper);
+    this.scene.add(this.gridHelper);
   }
 
   private addDebugFolders(): void {
@@ -157,11 +118,6 @@ class World implements Updatable, Destroyable {
     const worldFolder = gui.addFolder("World");
 
     const helpersFolder = worldFolder.addFolder("Helpers");
-
-    helpersFolder.add(state, "axisHelperVisible").name("Axis Helper");
-    registry.bind("axisHelperVisible", (v) => {
-      this.axisHelper.visible = v;
-    });
 
     helpersFolder.add(state, "gridHelperVisible").name("Grid Helper");
     registry.bind("gridHelperVisible", (v) => {
@@ -207,18 +163,20 @@ class World implements Updatable, Destroyable {
   }
 
   private removeHelpers(): void {
-    this.scene.remove(this.axisHelper, this.gridHelper);
-    this.axisHelper.dispose();
+    this.scene.remove(this.gridHelper);
     this.gridHelper.dispose();
     this.guiRegistry?.dispose();
   }
 
-  public update(): void {}
+  public update(): void {
+    this.blenderAxes?.update();
+  }
 
   public destroy(): void {
     this.floor?.destroy();
     this.environment?.destroy();
     this.fog?.destroy();
+    this.blenderAxes?.destroy();
     this.removeHelpers();
   }
 }
