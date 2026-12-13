@@ -239,7 +239,7 @@ class Camera implements Resizable, Updatable, Destroyable {
         const { x: px, y: py, z: pz } = this.instance.position;
         const { x: tx, y: ty, z: tz } = this.controls.target;
 
-        const data = {
+        const data: CameraDebounceSaveState = {
           position: { x: px, y: py, z: pz },
           target: { x: tx, y: ty, z: tz },
         };
