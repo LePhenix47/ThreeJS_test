@@ -110,6 +110,14 @@ class MiddleDragNavigator extends PointerLockFeature {
     document.exitPointerLock();
   };
 
+  private static resolveDragMode(event: PointerEvent): MiddleDragMode {
+    if (event.shiftKey && event.ctrlKey) return "dolly";
+    if (event.ctrlKey) return "zoom";
+    if (event.shiftKey) return "pan";
+
+    return "rotate";
+  }
+
   constructor(private readonly host: MiddleDragHost) {
     super();
 
@@ -239,14 +247,6 @@ class MiddleDragNavigator extends PointerLockFeature {
     target.addScaledVector(forward, amount);
 
     this.host.update();
-  }
-
-  private static resolveDragMode(event: PointerEvent): MiddleDragMode {
-    if (event.shiftKey && event.ctrlKey) return "dolly";
-    if (event.ctrlKey) return "zoom";
-    if (event.shiftKey) return "pan";
-
-    return "rotate";
   }
 
   public override destroy(): void {

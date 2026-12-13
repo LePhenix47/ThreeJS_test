@@ -67,6 +67,33 @@ class BlenderAxes implements Updatable, Destroyable {
     return this.experience!.camera;
   }
 
+  private static buildColorAttributeArray(
+    colorX: string,
+    colorZ: string,
+    colorY: string,
+  ): Float32Array {
+    const { r: rx, g: gx, b: bx } = BlenderAxes.toDisplayColor(colorX);
+    const { r: rz, g: gz, b: bz } = BlenderAxes.toDisplayColor(colorZ);
+    const { r: ry, g: gy, b: by } = BlenderAxes.toDisplayColor(colorY);
+
+    // prettier-ignore
+    return new Float32Array([
+      rx, gx, bx, rx, gx, bx,
+      rz, gz, bz, rz, gz, bz,
+      ry, gy, by, ry, gy, by,
+    ]);
+  }
+
+  /**
+   * Parses a hex color without Three's sRGB-to-linear working-space conversion. The shader
+   * writes `vColor` straight to `gl_FragColor` with no lighting math and no output-colorspace
+   * encode step (unlike built-in materials, a raw `ShaderMaterial` doesn't get one for free), so
+   * the buffer needs to already hold display-space values for the hex to render as picked.
+   */
+  private static toDisplayColor(hex: string): THREE.Color {
+    return new THREE.Color().setStyle(hex, THREE.NoColorSpace);
+  }
+
   constructor() {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
@@ -108,33 +135,6 @@ class BlenderAxes implements Updatable, Destroyable {
     geometry.setAttribute("fade", new THREE.BufferAttribute(fade, 1));
 
     this.geometry = geometry;
-  }
-
-  private static buildColorAttributeArray(
-    colorX: string,
-    colorZ: string,
-    colorY: string,
-  ): Float32Array {
-    const { r: rx, g: gx, b: bx } = BlenderAxes.toDisplayColor(colorX);
-    const { r: rz, g: gz, b: bz } = BlenderAxes.toDisplayColor(colorZ);
-    const { r: ry, g: gy, b: by } = BlenderAxes.toDisplayColor(colorY);
-
-    // prettier-ignore
-    return new Float32Array([
-      rx, gx, bx, rx, gx, bx,
-      rz, gz, bz, rz, gz, bz,
-      ry, gy, by, ry, gy, by,
-    ]);
-  }
-
-  /**
-   * Parses a hex color without Three's sRGB-to-linear working-space conversion. The shader
-   * writes `vColor` straight to `gl_FragColor` with no lighting math and no output-colorspace
-   * encode step (unlike built-in materials, a raw `ShaderMaterial` doesn't get one for free), so
-   * the buffer needs to already hold display-space values for the hex to render as picked.
-   */
-  private static toDisplayColor(hex: string): THREE.Color {
-    return new THREE.Color().setStyle(hex, THREE.NoColorSpace);
   }
 
   private setMaterial(): void {
