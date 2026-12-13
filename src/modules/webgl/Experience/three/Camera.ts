@@ -62,7 +62,9 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    this.setCamera();
+    this.setPerspectiveCamera();
+    this.setOrthographicCamera();
+    this.instance = this.perspectiveCamera;
     this.setControls();
     this.setProjectionToggleBinding();
 
@@ -73,7 +75,7 @@ class Camera implements Resizable, Updatable, Destroyable {
     console.log(`Camera instantiated ${persistence ? "with persistence" : ""}`);
   }
 
-  private setCamera(): void {
+  private setPerspectiveCamera(): void {
     const { fov, near, far, position } = Camera.CONFIG;
     const { aspectRatio } = this.sizes;
 
@@ -86,7 +88,14 @@ class Camera implements Resizable, Updatable, Destroyable {
     // * We must set the position in order to use OrbitControls otherwise controls won't work (pos ≠ 0, 0, 0)
     perspectiveCamera.position.copy(position);
 
-    const distance: number = perspectiveCamera.position.length();
+    this.perspectiveCamera = perspectiveCamera;
+  }
+
+  private setOrthographicCamera(): void {
+    const { near, far, position } = Camera.CONFIG;
+    const { aspectRatio } = this.sizes;
+
+    const distance: number = this.perspectiveCamera.position.length();
     const halfHeight: number = Camera.halfHeightForDistance(distance);
     const halfWidth: number = halfHeight * aspectRatio;
     const orthographicCamera = new THREE.OrthographicCamera(
@@ -99,9 +108,7 @@ class Camera implements Resizable, Updatable, Destroyable {
     );
     orthographicCamera.position.copy(position);
 
-    this.perspectiveCamera = perspectiveCamera;
     this.orthographicCamera = orthographicCamera;
-    this.instance = perspectiveCamera;
   }
 
   private setControls(): void {

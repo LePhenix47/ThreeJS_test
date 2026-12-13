@@ -1,4 +1,4 @@
-import { Camera, MOUSE, Vector3 } from "three";
+import { Camera, MathUtils, MOUSE, Vector3 } from "three";
 
 import type { CursorHandle } from "@components/Cursor/Cursor";
 import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
@@ -191,13 +191,13 @@ class MiddleDragNavigator extends PointerLockFeature {
     if (!domElement) return;
 
     const { clientHeight } = domElement;
-    const twoPi = Math.PI * 2;
+    const fullTurn = MathUtils.degToRad(360);
 
     this.host.rotateLeft(
-      (twoPi * movementX * this.host.rotateSpeed) / clientHeight,
+      (fullTurn * movementX * this.host.rotateSpeed) / clientHeight,
     );
     this.host.rotateUp(
-      (twoPi * movementY * this.host.rotateSpeed) / clientHeight,
+      (fullTurn * movementY * this.host.rotateSpeed) / clientHeight,
     );
   }
 
