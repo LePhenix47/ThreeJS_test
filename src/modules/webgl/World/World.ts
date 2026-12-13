@@ -3,7 +3,6 @@ import Experience, {
   Updatable,
 } from "@modules/webgl/Experience/Experience";
 import Environment from "./Environment";
-import Floor from "./Floor";
 import BlenderFog from "./BlenderFog";
 import BlenderAxes from "./BlenderAxes";
 import BlenderGrid from "./BlenderGrid";
@@ -30,7 +29,6 @@ class World implements Updatable, Destroyable {
 
   private readonly experience: Experience | null;
   public environment?: Environment;
-  public floor?: Floor;
   public fog?: BlenderFog;
   public blenderAxes?: BlenderAxes;
   public blenderGrid?: BlenderGrid;
@@ -56,7 +54,6 @@ class World implements Updatable, Destroyable {
 
     const fog = new BlenderFog();
     this.fog = fog;
-    this.floor = new Floor(fog);
     this.environment = new Environment();
     this.blenderAxes = new BlenderAxes();
     this.blenderGrid = new BlenderGrid();
@@ -141,7 +138,6 @@ class World implements Updatable, Destroyable {
   }
 
   public destroy(): void {
-    this.floor?.destroy();
     this.environment?.destroy();
     this.fog?.destroy();
     this.blenderAxes?.destroy();
