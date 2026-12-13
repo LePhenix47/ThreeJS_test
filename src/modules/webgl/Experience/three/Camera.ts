@@ -9,10 +9,15 @@ import Experience, {
 
 import { WebStorage } from "@lephenix47/webstorage-utility";
 import Debounce from "@/utils/classes/debounce";
+import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 
-type CameraState = {
+type CameraDebounceSaveState = {
   position: THREE.Vector3Like;
   target: THREE.Vector3Like;
+};
+
+type CameraGuiState = {
+  isPerspective: boolean;
 };
 
 type CameraConstructor = Partial<{
@@ -22,6 +27,7 @@ type CameraConstructor = Partial<{
 class Camera implements Resizable, Updatable, Destroyable {
   public static readonly CONFIG = {
     CAMERA_STATE_KEY: "three-camera-state",
+    guiKey: "camera-gui-state",
     fov: 75,
     near: 0.1,
     far: 100,
@@ -32,19 +38,21 @@ class Camera implements Resizable, Updatable, Destroyable {
     },
   } as const;
 
-  public instance: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  private readonly experience: Experience | null;
+
   public controls: BlenderOrbitControls;
+
   private perspectiveCamera: THREE.PerspectiveCamera;
   private orthographicCamera: THREE.OrthographicCamera;
-  private readonly experience: Experience | null;
+
+  public instance: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+
   private cleanupPersistence: (() => void) | null = null;
 
-  private readonly onToggleProjectionKey = (event: KeyboardEvent): void => {
-    if (event.code !== "Numpad5") return;
-
-    event.preventDefault();
-    this.toggleProjection();
-  };
+  private readonly DEBUG_DEFAULTS: CameraGuiState = {
+    isPerspective: true,
+  } as const;
+  private guiRegistry: GUIStateRegistry<CameraGuiState>;
 
   private get sizes() {
     return this.experience!.sizes;
@@ -54,8 +62,20 @@ class Camera implements Resizable, Updatable, Destroyable {
     return this.experience!.canvas;
   }
 
+  private get debug() {
+    return this.experience!.debug;
+  }
+
   private get time() {
     return this.experience!.time;
+  }
+
+  private static halfHeightForDistance(distance: number): number {
+    const { fov } = Camera.CONFIG;
+
+    const cameraForwardAxisCenter: number = THREE.MathUtils.degToRad(fov) / 2;
+
+    return distance * Math.tan(cameraForwardAxisCenter);
   }
 
   constructor({ persistence }: CameraConstructor = {}) {
@@ -64,12 +84,18 @@ class Camera implements Resizable, Updatable, Destroyable {
 
     this.setPerspectiveCamera();
     this.setOrthographicCamera();
+
     this.instance = this.perspectiveCamera;
     this.setControls();
-    this.setProjectionToggleBinding();
+
+    window.addEventListener("keydown", this.onToggleProjectionKey);
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
+    }
+
+    if (this.debug?.isActive) {
+      this.addDebugFolders();
     }
 
     console.log(`Camera instantiated ${persistence ? "with persistence" : ""}`);
@@ -96,7 +122,9 @@ class Camera implements Resizable, Updatable, Destroyable {
     const { aspectRatio } = this.sizes;
 
     const distance: number = this.perspectiveCamera.position.length();
+
     const halfHeight: number = Camera.halfHeightForDistance(distance);
+
     const halfWidth: number = halfHeight * aspectRatio;
     const orthographicCamera = new THREE.OrthographicCamera(
       -halfWidth,
@@ -118,15 +146,12 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.controls = controls;
   }
 
-  private setProjectionToggleBinding(): void {
-    window.addEventListener("keydown", this.onToggleProjectionKey);
-  }
+  private onToggleProjectionKey = (event: KeyboardEvent): void => {
+    if (event.code !== "Numpad5") return;
 
-  private static halfHeightForDistance(distance: number): number {
-    const { fov } = Camera.CONFIG;
-
-    return distance * Math.tan(THREE.MathUtils.degToRad(fov) / 2);
-  }
+    event.preventDefault();
+    this.toggleProjection();
+  };
 
   // ? An orthographic camera has no perspective falloff to derive a frustum from, so its
   // ? half-height is derived from the current distance-to-target and the perspective camera's
@@ -143,24 +168,26 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.orthographicCamera.bottom = -halfHeight;
   }
 
-  private toggleProjection(): void {
-    const { instance, perspectiveCamera, orthographicCamera } = this;
-    const next =
-      instance === perspectiveCamera ? orthographicCamera : perspectiveCamera;
+  private toggleProjection = (): void => {
+    const next: THREE.OrthographicCamera | THREE.PerspectiveCamera =
+      this.instance === this.perspectiveCamera
+        ? this.orthographicCamera
+        : this.perspectiveCamera;
 
-    next.position.copy(instance.position);
-    next.quaternion.copy(instance.quaternion);
+    // * Copy the rotation
+    next.position.copy(this.instance.position);
+    next.quaternion.copy(this.instance.quaternion);
 
-    if (next === orthographicCamera) {
+    if (next === this.orthographicCamera) {
       this.fitOrthographicFrustum();
     } else {
-      perspectiveCamera.aspect = this.sizes.aspectRatio;
+      this.perspectiveCamera.aspect = this.sizes.aspectRatio;
     }
     next.updateProjectionMatrix();
 
     this.instance = next;
     this.controls.object = next;
-  }
+  };
 
   public resize(): void {
     const { aspectRatio } = this.sizes;
@@ -188,7 +215,7 @@ class Camera implements Resizable, Updatable, Destroyable {
 
   public setupCameraStatePersistence(): () => void {
     const { CAMERA_STATE_KEY } = Camera.CONFIG;
-    const savedCameraState = WebStorage.getKey<CameraState>(
+    const savedCameraState = WebStorage.getKey<CameraDebounceSaveState>(
       CAMERA_STATE_KEY,
       true,
     );
@@ -209,14 +236,12 @@ class Camera implements Resizable, Updatable, Destroyable {
         const { x: px, y: py, z: pz } = this.instance.position;
         const { x: tx, y: ty, z: tz } = this.controls.target;
 
-        WebStorage.setKey(
-          CAMERA_STATE_KEY,
-          {
-            position: { x: px, y: py, z: pz },
-            target: { x: tx, y: ty, z: tz },
-          },
-          true,
-        );
+        const data = {
+          position: { x: px, y: py, z: pz },
+          target: { x: tx, y: ty, z: tz },
+        };
+
+        WebStorage.setKey(CAMERA_STATE_KEY, data, true);
       }, 150);
     };
 
@@ -226,6 +251,24 @@ class Camera implements Resizable, Updatable, Destroyable {
       debounce.cancel();
       this.controls.removeEventListener("change", saveCameraState);
     };
+  }
+
+  private addDebugFolders(): void {
+    const { guiKey } = Camera.CONFIG;
+    const registry = new GUIStateRegistry<CameraGuiState>(
+      guiKey,
+      this.DEBUG_DEFAULTS,
+    );
+
+    this.guiRegistry = registry;
+
+    const { state } = registry;
+    const { gui } = this.debug;
+
+    const cameraFolder = gui.addFolder("Camera");
+
+    cameraFolder.add(state, "isPerspective").name("Is perspective");
+    registry.bind("isPerspective", this.toggleProjection);
   }
 }
 
