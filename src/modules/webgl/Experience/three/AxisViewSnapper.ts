@@ -69,7 +69,7 @@ class AxisViewSnapper implements Destroyable {
   /** Rotates to a preset axis view, preserving the current zoom distance. */
   private snapToView({ azimuth, polar }: AxisView): void {
     const currentPolar: number = this.host.getPolarAngle();
-    this.host.rotateUp(-(polar - currentPolar));
+    this.host.rotateUp(currentPolar - polar);
 
     if (azimuth === null) return;
 
