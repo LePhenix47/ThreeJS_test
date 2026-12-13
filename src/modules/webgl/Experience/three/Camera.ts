@@ -257,7 +257,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private addDebugFolders(): void {
-    const { guiKey } = Camera.CONFIG;
+    const { guiKey, position } = Camera.CONFIG;
     const registry = new GUIStateRegistry<CameraGuiState>(
       guiKey,
       this.DEBUG_DEFAULTS,
@@ -279,6 +279,20 @@ class Camera implements Resizable, Updatable, Destroyable {
       this.toggleProjection(v);
       isPerspectiveController.updateDisplay();
     });
+
+    cameraFolder
+      .add(
+        {
+          resetPivot: () => {
+            this.controls.target.set(0, 0, 0);
+            this.controls.update();
+
+            this.instance.position.copy(position);
+          },
+        },
+        "resetPivot",
+      )
+      .name("Reset Camera");
   }
 }
 

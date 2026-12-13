@@ -118,19 +118,6 @@ class World implements Updatable, Destroyable {
       .step(0.01)
       .name("Helpers Z");
     registry.bind("helpersPosZ", this.updateHelpersPositions);
-
-    worldFolder
-      .add(
-        {
-          resetPivot: () => {
-            const { controls } = this.camera;
-            controls.target.set(0, 0, 0);
-            controls.update();
-          },
-        },
-        "resetPivot",
-      )
-      .name("Reset Camera Pivot");
   }
 
   public update(): void {
