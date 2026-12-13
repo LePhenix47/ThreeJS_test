@@ -4,6 +4,7 @@ import Experience, {
 } from "@modules/webgl/Experience/Experience";
 import Environment from "./Environment";
 import Floor from "./Floor";
+import BlenderFog from "./BlenderFog";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 
@@ -33,6 +34,7 @@ class World implements Updatable, Destroyable {
   private readonly experience: Experience | null;
   public environment?: Environment;
   public floor?: Floor;
+  public fog?: BlenderFog;
   private axisHelper: THREE.AxesHelper;
   private gridHelper: THREE.GridHelper;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
@@ -61,7 +63,9 @@ class World implements Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    this.floor = new Floor();
+    const fog = new BlenderFog();
+    this.fog = fog;
+    this.floor = new Floor(fog);
     this.environment = new Environment();
     this.setHelpers();
 
@@ -214,6 +218,7 @@ class World implements Updatable, Destroyable {
   public destroy(): void {
     this.floor?.destroy();
     this.environment?.destroy();
+    this.fog?.destroy();
     this.removeHelpers();
   }
 }

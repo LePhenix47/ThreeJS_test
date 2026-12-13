@@ -4,6 +4,7 @@ import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 import { SideEnum } from "@/utils/enums/three";
 import Enum from "@/utils/enums";
 import { MeshEntity } from "./types/mesh-entity";
+import BlenderFog from "./BlenderFog";
 
 type FloorState = {
   color: string;
@@ -48,7 +49,7 @@ class Floor extends MeshEntity implements Destroyable {
     return this.experience!.debug;
   }
 
-  constructor() {
+  constructor(fog: BlenderFog) {
     super();
 
     this.experience = Experience.instance;
@@ -57,6 +58,8 @@ class Floor extends MeshEntity implements Destroyable {
     this.setGeometry();
     this.setMaterial();
     this.setMesh();
+
+    fog.applyTo(this.material);
 
     this.scene.add(this.mesh);
 
