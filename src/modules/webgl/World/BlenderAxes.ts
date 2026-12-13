@@ -31,9 +31,7 @@ class BlenderAxes implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "blender-axes-gui-state",
     /** Long enough that the shader's own distance fade (toward the camera far clip) hides the endpoints. */
-    groundLineLength: 10_000,
-    /** Short and fixed: the vertical axis isn't part of Blender's floor overlay either. */
-    verticalLineLength: 3,
+    lineLength: 10_000,
     /**
      * Blender's grid auto-rescales to the camera's zoom (a hierarchy of levels), so its distance
      * fade always sits at a consistent fraction of the current view. A fixed-world-unit fade
@@ -87,21 +85,21 @@ class BlenderAxes implements Updatable, Destroyable {
   }
 
   private setGeometry(): void {
-    const { groundLineLength, verticalLineLength } = BlenderAxes.CONFIG;
+    const { lineLength } = BlenderAxes.CONFIG;
     const { colorX, colorY, colorZ } = this.DEBUG_DEFAULTS;
 
     // prettier-ignore
     const positions = new Float32Array([
-      -groundLineLength, 0, 0, groundLineLength, 0, 0, // X axis
-      0, 0, -groundLineLength, 0, 0, groundLineLength, // Z axis
-      0, -verticalLineLength, 0, 0, verticalLineLength, 0, // Y axis
+      -lineLength, 0, 0, lineLength, 0, 0, // X axis
+      0, 0, -lineLength, 0, 0, lineLength, // Z axis
+      0, -lineLength, 0, 0, lineLength, 0, // Y axis
     ]);
     const colors = BlenderAxes.buildColorAttributeArray(colorX, colorZ, colorY);
     // prettier-ignore
     const fade = new Float32Array([
       1, 1, // X axis: Blender ground-plane fade
       1, 1, // Z axis: Blender ground-plane fade
-      0, 0, // Y axis: always opaque
+      -1, -1, // Y axis: vertical fade (grazing term flipped, see fragment shader)
     ]);
 
     const geometry = new THREE.BufferGeometry();
