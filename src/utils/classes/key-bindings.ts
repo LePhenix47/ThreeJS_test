@@ -25,7 +25,9 @@ const ACTIONS = [
 ] as const;
 
 /** `InputAction.ViewFront === "ViewFront"` — an enum-like value generated from {@link ACTIONS}. */
-export const InputAction = Object.fromEntries(ACTIONS.map(({ id }) => [id, id])) as {
+export const InputAction = Object.fromEntries(
+  ACTIONS.map(({ id }) => [id, id]),
+) as {
   [K in (typeof ACTIONS)[number]["id"]]: K;
 };
 
@@ -68,10 +70,12 @@ class KeyBindings {
   private rebindingField: InputAction | null = null;
 
   /** Rebuilds the combo→action lookup from the current state, dropping any unbound ("") fields. */
-  private static buildComboMap(state: KeyBindingsState): Map<string, InputAction> {
-    const boundEntries = Object.entries(state).filter(([, combo]) => combo !== "") as Array<
-      [InputAction, string]
-    >;
+  private static buildComboMap(
+    state: KeyBindingsState,
+  ): Map<string, InputAction> {
+    const boundEntries = Object.entries(state).filter(
+      ([, combo]) => combo !== "",
+    ) as Array<[InputAction, string]>;
 
     return new Map(boundEntries.map(([action, combo]) => [combo, action]));
   }
@@ -91,12 +95,16 @@ class KeyBindings {
 
   constructor() {
     if (KeyBindings.instance) {
-      console.warn("KeyBindings instance already exists, returning existing instance");
+      console.warn(
+        "KeyBindings instance already exists, returning existing instance",
+      );
       return KeyBindings.instance;
     }
     KeyBindings.instance = this;
 
-    this.comboToAction = KeyBindings.buildComboMap(KeyBindings.CONFIG.defaultBindings);
+    this.comboToAction = KeyBindings.buildComboMap(
+      KeyBindings.CONFIG.defaultBindings,
+    );
 
     const { signal } = this.abortController;
     window.addEventListener("keydown", this.onKeyDown, { signal });
@@ -163,11 +171,16 @@ class KeyBindings {
     if (!debug?.isActive) return;
 
     const { guiKey, defaultBindings } = KeyBindings.CONFIG;
-    const registry = new GUIStateRegistry<KeyBindingsState>(guiKey, defaultBindings);
+    const registry = new GUIStateRegistry<KeyBindingsState>(
+      guiKey,
+      defaultBindings,
+    );
     this.guiRegistry = registry;
     this.comboToAction = KeyBindings.buildComboMap(registry.state);
 
     const bindingsFolder = debug.gui.addFolder("Key Bindings");
+    bindingsFolder.close();
+
     const fields = Object.keys(defaultBindings) as InputAction[];
     for (const field of fields) {
       this.addRebindControl(bindingsFolder, registry, field);
@@ -212,7 +225,9 @@ class KeyBindings {
     // ? Taking a combo from another action clears that action's binding instead of letting two
     // ? actions silently point at the same key, where only one would ever actually fire.
     if (conflictingField) {
-      console.warn(`"${combo}" was bound to ${conflictingField}, unbinding it to bind ${field}.`);
+      console.warn(
+        `"${combo}" was bound to ${conflictingField}, unbinding it to bind ${field}.`,
+      );
       this.guiRegistry.state[conflictingField] = "";
     }
 
