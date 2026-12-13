@@ -26,7 +26,10 @@ type CameraConstructor = Partial<{
 
 class Camera implements Resizable, Updatable, Destroyable {
   public static readonly CONFIG = {
-    CAMERA_STATE_KEY: "three-camera-state",
+    debounce: {
+      CAMERA_STATE_KEY: "three-camera-state",
+      saveDelay: 150,
+    },
     guiKey: "camera-gui-state",
     fov: 75,
     near: 0.1,
@@ -150,7 +153,9 @@ class Camera implements Resizable, Updatable, Destroyable {
     if (event.code !== "Numpad5") return;
 
     event.preventDefault();
-    this.toggleProjection();
+
+    const { state } = this.guiRegistry;
+    state.isPerspective = !state.isPerspective;
   };
 
   // ? An orthographic camera has no perspective falloff to derive a frustum from, so its
@@ -168,11 +173,9 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.orthographicCamera.bottom = -halfHeight;
   }
 
-  private toggleProjection = (): void => {
+  private toggleProjection = (isPerspective: boolean): void => {
     const next: THREE.OrthographicCamera | THREE.PerspectiveCamera =
-      this.instance === this.perspectiveCamera
-        ? this.orthographicCamera
-        : this.perspectiveCamera;
+      isPerspective ? this.perspectiveCamera : this.orthographicCamera;
 
     // * Copy the rotation
     next.position.copy(this.instance.position);
@@ -214,7 +217,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public setupCameraStatePersistence(): () => void {
-    const { CAMERA_STATE_KEY } = Camera.CONFIG;
+    const { CAMERA_STATE_KEY, saveDelay } = Camera.CONFIG.debounce;
     const savedCameraState = WebStorage.getKey<CameraDebounceSaveState>(
       CAMERA_STATE_KEY,
       true,
@@ -242,7 +245,7 @@ class Camera implements Resizable, Updatable, Destroyable {
         };
 
         WebStorage.setKey(CAMERA_STATE_KEY, data, true);
-      }, 150);
+      }, saveDelay);
     };
 
     this.controls.addEventListener("change", saveCameraState);
@@ -267,8 +270,15 @@ class Camera implements Resizable, Updatable, Destroyable {
 
     const cameraFolder = gui.addFolder("Camera");
 
-    cameraFolder.add(state, "isPerspective").name("Is perspective");
-    registry.bind("isPerspective", this.toggleProjection);
+    // ? Since the
+    const isPerspectiveController = cameraFolder
+      .add(state, "isPerspective")
+      .name("Is perspective");
+
+    registry.bind("isPerspective", (v) => {
+      this.toggleProjection(v);
+      isPerspectiveController.updateDisplay();
+    });
   }
 }
 
