@@ -37,7 +37,7 @@ class BlenderFog implements Destroyable {
   private readonly DEBUG_DEFAULTS: FogState = {
     color: "#3f3f3f",
     start: 5,
-    depth: 40,
+    depth: 100,
     falloff: "quadratic",
   };
 
