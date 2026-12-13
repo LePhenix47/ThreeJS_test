@@ -135,7 +135,6 @@ class World implements Updatable, Destroyable {
 
   public update(): void {
     this.blenderAxes?.update();
-    this.blenderGrid?.update();
   }
 
   public destroy(): void {
