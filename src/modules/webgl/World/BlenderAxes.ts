@@ -202,14 +202,14 @@ class BlenderAxes implements Updatable, Destroyable {
       this.updateAxisColor(AxisVertexOffset.x, v);
     });
 
-    axesFolder.addColor(state, "colorZ").name("Z Color");
-    registry.bind("colorZ", (v) => {
-      this.updateAxisColor(AxisVertexOffset.z, v);
-    });
-
     axesFolder.addColor(state, "colorY").name("Y Color");
     registry.bind("colorY", (v) => {
       this.updateAxisColor(AxisVertexOffset.y, v);
+    });
+
+    axesFolder.addColor(state, "colorZ").name("Z Color");
+    registry.bind("colorZ", (v) => {
+      this.updateAxisColor(AxisVertexOffset.z, v);
     });
   }
 
