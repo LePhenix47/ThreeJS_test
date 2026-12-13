@@ -1,3 +1,4 @@
+import gsap from "gsap";
 import { MathUtils } from "three";
 
 import type { Destroyable } from "@/utils/types/lifecycle.type";
@@ -47,9 +48,11 @@ class AxisViewSnapper implements Destroyable {
         },
       }) as Array<[InputAction, AxisView]>,
     ),
+    snapDuration: 0.35,
   } as const;
 
   private readonly keyBindings: KeyBindings;
+  private activeTween: gsap.core.Tween | null = null;
 
   constructor(private readonly host: AxisSnapHost) {
     const keyBindings = KeyBindings.instance;
@@ -68,18 +71,41 @@ class AxisViewSnapper implements Destroyable {
     this.snapToView(view);
   };
 
-  /** Rotates to a preset axis view, preserving the current zoom distance. */
+  /** Tweens to a preset axis view, preserving the current zoom distance. */
   private snapToView({ azimuth, polar }: AxisView): void {
-    const currentPolar: number = this.host.getPolarAngle();
-    this.host.rotateUp(currentPolar - polar);
+    this.activeTween?.kill();
 
-    if (azimuth === null) return;
+    const current = {
+      polar: this.host.getPolarAngle(),
+      azimuth: this.host.getAzimuthalAngle(),
+    };
+    // ? `azimuth: null` (top/bottom views) means "leave horizontal orbit untouched" — target it
+    // ? at its own current value so the tween below is a no-op on that axis instead of branching.
+    const target = {
+      polar,
+      azimuth:
+        azimuth === null
+          ? current.azimuth
+          : current.azimuth + shortestAngleDelta(current.azimuth, azimuth),
+    };
+    const progress = { ...current };
 
-    const currentAzimuth: number = this.host.getAzimuthalAngle();
-    this.host.rotateLeft(-shortestAngleDelta(currentAzimuth, azimuth));
+    this.activeTween = gsap.to(progress, {
+      ...target,
+      duration: AxisViewSnapper.CONFIG.snapDuration,
+      ease: "power2.out",
+      onUpdate: () => {
+        this.host.rotateUp(current.polar - progress.polar);
+        this.host.rotateLeft(current.azimuth - progress.azimuth);
+        current.polar = progress.polar;
+        current.azimuth = progress.azimuth;
+      },
+    });
   }
 
   public destroy(): void {
+    this.activeTween?.kill();
+
     const { views } = AxisViewSnapper.CONFIG;
     for (const [action] of views) {
       this.keyBindings.off(action);
