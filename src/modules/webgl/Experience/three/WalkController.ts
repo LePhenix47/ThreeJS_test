@@ -41,6 +41,7 @@ class WalkController extends PointerLockFeature {
   // ? Re-created per walk session so `exitWalk` can drop both of these listeners in one call
   // ? instead of pairing each with its own `removeEventListener`.
   private walkAbortController: AbortController | null = null;
+  private readonly keyBindings: KeyBindings;
 
   protected get domElement(): HTMLElement | SVGElement | null {
     return this.host.domElement;
@@ -101,7 +102,11 @@ class WalkController extends PointerLockFeature {
   constructor(private readonly host: WalkHost) {
     super();
 
-    KeyBindings.instance!.on(InputAction.ToggleWalk, this.onToggleWalk);
+    const keyBindings = KeyBindings.instance;
+    if (!keyBindings) throw new Error("KeyBindings instance not found");
+    this.keyBindings = keyBindings;
+
+    this.keyBindings.on(InputAction.ToggleWalk, this.onToggleWalk);
   }
 
   public get isActive(): boolean {
@@ -186,8 +191,7 @@ class WalkController extends PointerLockFeature {
   // ? tilting sideways movement with pitch would feel wrong even in free-fly.
   public tick(deltaSeconds: number): void {
     const { walkSpeed } = WalkController.CONFIG;
-    const { walkYaw, walkPitch } = this;
-    const keyBindings = KeyBindings.instance!;
+    const { walkYaw, walkPitch, keyBindings } = this;
 
     const movingForward = keyBindings.isHeld(InputAction.MoveForward);
     const movingBack = keyBindings.isHeld(InputAction.MoveBack);
@@ -215,7 +219,7 @@ class WalkController extends PointerLockFeature {
   public override destroy(): void {
     super.destroy();
     this.walkAbortController?.abort();
-    KeyBindings.instance?.off(InputAction.ToggleWalk);
+    this.keyBindings.off(InputAction.ToggleWalk);
   }
 }
 

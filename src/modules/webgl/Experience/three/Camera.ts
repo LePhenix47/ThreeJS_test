@@ -43,6 +43,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   } as const;
 
   private readonly experience: Experience | null;
+  private readonly keyBindings: KeyBindings;
 
   public controls: BlenderOrbitControls;
 
@@ -86,13 +87,17 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
+    const keyBindings = KeyBindings.instance;
+    if (!keyBindings) throw new Error("KeyBindings instance not found");
+    this.keyBindings = keyBindings;
+
     this.setPerspectiveCamera();
     this.setOrthographicCamera();
 
     this.instance = this.perspectiveCamera;
     this.setControls();
 
-    KeyBindings.instance!.on(InputAction.ToggleProjection, this.onToggleProjection);
+    this.keyBindings.on(InputAction.ToggleProjection, this.onToggleProjection);
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
@@ -208,7 +213,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public destroy(): void {
-    KeyBindings.instance?.off(InputAction.ToggleProjection);
+    this.keyBindings.off(InputAction.ToggleProjection);
     this.cleanupPersistence?.();
     this.controls.dispose();
   }

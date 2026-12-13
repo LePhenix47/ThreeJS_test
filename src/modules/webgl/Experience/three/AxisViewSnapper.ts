@@ -49,10 +49,16 @@ class AxisViewSnapper implements Destroyable {
     ),
   } as const;
 
+  private readonly keyBindings: KeyBindings;
+
   constructor(private readonly host: AxisSnapHost) {
+    const keyBindings = KeyBindings.instance;
+    if (!keyBindings) throw new Error("KeyBindings instance not found");
+    this.keyBindings = keyBindings;
+
     const { views } = AxisViewSnapper.CONFIG;
     for (const [action, view] of views) {
-      KeyBindings.instance!.on(action, () => this.onViewAction(view));
+      this.keyBindings.on(action, () => this.onViewAction(view));
     }
   }
 
@@ -76,7 +82,7 @@ class AxisViewSnapper implements Destroyable {
   public destroy(): void {
     const { views } = AxisViewSnapper.CONFIG;
     for (const [action] of views) {
-      KeyBindings.instance?.off(action);
+      this.keyBindings.off(action);
     }
   }
 }
