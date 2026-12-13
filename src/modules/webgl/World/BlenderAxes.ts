@@ -50,9 +50,9 @@ class BlenderAxes implements Updatable, Destroyable {
 
   private readonly DEBUG_DEFAULTS: BlenderAxesState = {
     visible: false,
-    colorX: "#ef3751",
-    colorY: "#6c9c1e",
-    colorZ: "#2f84e4",
+    colorX: "#ff3653",
+    colorY: "#7ec211",
+    colorZ: "#2c8fff",
   };
 
   private get scene() {
