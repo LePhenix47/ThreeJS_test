@@ -29,7 +29,7 @@ class BlenderGrid implements Destroyable {
   private guiRegistry: GUIStateRegistry<BlenderGridState> | null = null;
 
   private readonly DEBUG_DEFAULTS: BlenderGridState = {
-    visible: false,
+    visible: true,
     colorSmall: "#5a5a5a",
     colorBig: "#9a9a9a",
   };

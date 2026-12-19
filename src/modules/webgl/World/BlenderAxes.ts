@@ -49,7 +49,7 @@ class BlenderAxes implements Updatable, Destroyable {
   private guiRegistry: GUIStateRegistry<BlenderAxesState> | null = null;
 
   private readonly DEBUG_DEFAULTS: BlenderAxesState = {
-    visible: false,
+    visible: true,
     colorX: "#ff3653",
     colorY: "#7ec211",
     colorZ: "#2c8fff",
