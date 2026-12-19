@@ -3,6 +3,11 @@
 // * COLORS
 :root {
     --bg-active: #81818126;
+
+    // ? Same hexes as `BlenderAxes`' defaults, so the view gizmo matches the in-scene axis lines
+    --color-axis-x: #ff3653;
+    --color-axis-y: #7ec211;
+    --color-axis-z: #2c8fff;
 }
 
 // * COLOR PALETTE

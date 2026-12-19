@@ -9,8 +9,11 @@ import Experience from "@modules/webgl/Experience/Experience";
 
 import Cursor from "@components/Cursor/Cursor";
 import type { CursorHandle } from "@components/Cursor/Cursor";
+import ViewGizmo from "@components/ViewGizmo/ViewGizmo";
+import type { ViewGizmoHandle } from "@components/ViewGizmo/ViewGizmo";
 import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
+import type { InputAction } from "@utils/classes/key-bindings";
 
 type ThreeSceneProps = {
   className?: string;
@@ -19,6 +22,8 @@ type ThreeSceneProps = {
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cursorHandleRef = useRef<CursorHandle>(null);
+  const viewGizmoHandleRef = useRef<ViewGizmoHandle>(null);
+  const experienceRef = useRef<Experience | null>(null);
 
   function createLoadingManager(): THREE.LoadingManager {
     const { setLoading, setProgress } = useLoadingStore.getState().actions;
@@ -62,13 +67,22 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       sources: [...textures, ...models],
     });
 
+    experienceRef.current = experience;
+    const { controls } = experience.camera;
+
     const cursorHandle = cursorHandleRef.current;
     if (cursorHandle) {
-      experience.camera.controls.attachCursorHandle(cursorHandle);
+      controls.attachCursorHandle(cursorHandle);
+    }
+
+    const viewGizmoHandle = viewGizmoHandleRef.current;
+    if (viewGizmoHandle) {
+      controls.attachViewGizmoHandle(viewGizmoHandle);
     }
 
     return () => {
       experience.destroy();
+      experienceRef.current = null;
     };
   }, []);
 
@@ -78,10 +92,15 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
     return setupThreeScene(canvasRef.current) || undefined;
   }, [setupThreeScene]);
 
+  function handleViewSelect(action: InputAction): void {
+    experienceRef.current?.camera.controls.snapToView(action);
+  }
+
   return (
     <>
       <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
       <Cursor ref={cursorHandleRef} />
+      <ViewGizmo ref={viewGizmoHandleRef} onSelect={handleViewSelect} />
     </>
   );
 }

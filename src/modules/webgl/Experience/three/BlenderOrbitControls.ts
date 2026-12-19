@@ -2,9 +2,11 @@ import { Camera } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
 import type { CursorHandle } from "@components/Cursor/Cursor";
+import type { ViewGizmoHandle } from "@components/ViewGizmo/ViewGizmo";
 import AxisViewSnapper from "@modules/webgl/Experience/three/AxisViewSnapper";
 import MiddleDragNavigator from "@modules/webgl/Experience/three/MiddleDragNavigator";
 import WalkController from "@modules/webgl/Experience/three/WalkController";
+import type { InputAction } from "@utils/classes/key-bindings";
 
 /**
  * `OrbitControls` with Blender's viewport navigation layered on top, split across three
@@ -22,6 +24,7 @@ class BlenderOrbitControls extends OrbitControls {
   private readonly axisViewSnapper: AxisViewSnapper;
   private readonly middleDragNavigator: MiddleDragNavigator;
   private readonly walkController: WalkController;
+  private viewGizmoHandle: ViewGizmoHandle | null = null;
 
   constructor(
     object: Camera,
@@ -46,6 +49,16 @@ class BlenderOrbitControls extends OrbitControls {
     this.middleDragNavigator.attachCursorHandle(handle);
   }
 
+  /** Hands the view gizmo the camera's orientation every frame, see `update()`. */
+  public attachViewGizmoHandle(handle: ViewGizmoHandle): void {
+    this.viewGizmoHandle = handle;
+  }
+
+  /** Forwards to `AxisViewSnapper`, so a gizmo click tweens exactly like its numpad shortcut. */
+  public snapToView(action: InputAction): void {
+    this.axisViewSnapper.snapTo(action);
+  }
+
   /**
    * While walking, the free-look camera transform is driven directly by `WalkController.tick`
    * instead of `OrbitControls`' own orbit-around-a-target math — the two models are mutually
@@ -54,12 +67,18 @@ class BlenderOrbitControls extends OrbitControls {
   public override update(deltaTime?: number | null): boolean {
     // ? `super(object, domElement)` calls `update()` once before this constructor's body runs,
     // ? so the collaborator fields below don't exist yet at that first call.
-    if (this.walkController?.isActive) {
-      this.walkController.tick(deltaTime ?? 0);
-      return true;
-    }
+    const hasChanged: boolean = this.walkController?.isActive
+      ? this.tickWalk(deltaTime)
+      : super.update(deltaTime);
 
-    return super.update(deltaTime);
+    this.viewGizmoHandle?.setOrientation(this.object.quaternion);
+
+    return hasChanged;
+  }
+
+  private tickWalk(deltaTime?: number | null): boolean {
+    this.walkController.tick(deltaTime ?? 0);
+    return true;
   }
 
   public override dispose(): void {

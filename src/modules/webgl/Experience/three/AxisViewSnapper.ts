@@ -71,6 +71,14 @@ class AxisViewSnapper implements Destroyable {
     this.snapToView(view);
   };
 
+  /** Same snap as the numpad shortcut for `action`, for callers that aren't the keyboard. */
+  public snapTo(action: InputAction): void {
+    const view = AxisViewSnapper.CONFIG.views.get(action);
+    if (!view) return;
+
+    this.onViewAction(view);
+  }
+
   /** Tweens to a preset axis view, preserving the current zoom distance. */
   private snapToView({ azimuth, polar }: AxisView): void {
     this.activeTween?.kill();
