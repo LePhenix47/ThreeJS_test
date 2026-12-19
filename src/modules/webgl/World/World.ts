@@ -8,6 +8,8 @@ import BlenderAxes from "./BlenderAxes";
 import BlenderGrid from "./BlenderGrid";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
+import type { SideViewAxis } from "./types/view-axis";
 
 type WorldState = {
   helpersPosX: number;
@@ -33,6 +35,7 @@ class World implements Updatable, Destroyable {
   public blenderAxes?: BlenderAxes;
   public blenderGrid?: BlenderGrid;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
+  private readonly viewDirection = new THREE.Vector3();
 
   private readonly DEBUG_DEFAULTS: WorldState = {
     helpersPosX: 0,
@@ -120,7 +123,23 @@ class World implements Updatable, Destroyable {
     registry.bind("helpersPosZ", this.updateHelpersPositions);
   }
 
+  /** World axis the camera looks along in an orthographic side view, `null` in any other view. */
+  private getSideViewAxis(): SideViewAxis | null {
+    const { instance } = this.camera;
+    if (!(instance instanceof THREE.OrthographicCamera)) return null;
+
+    const { axisAlignedThreshold } = BlenderOrbitControls.CONFIG;
+    const { x, z } = instance.getWorldDirection(this.viewDirection);
+    if (Math.abs(x) > axisAlignedThreshold) return "x";
+    if (Math.abs(z) > axisAlignedThreshold) return "z";
+
+    return null;
+  }
+
   public update(): void {
+    const sideViewAxis: SideViewAxis | null = this.getSideViewAxis();
+    this.blenderGrid?.setSideViewAxis(sideViewAxis);
+    this.blenderAxes?.setSideViewAxis(sideViewAxis);
     this.blenderAxes?.update();
   }
 

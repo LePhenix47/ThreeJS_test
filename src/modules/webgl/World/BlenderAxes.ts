@@ -5,12 +5,14 @@ import Experience, {
 } from "@modules/webgl/Experience/Experience";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 import type { MapAsUniforms, TypedShaderMaterial } from "./types/uniforms";
+import type { SideViewAxis } from "./types/view-axis";
 import vertexShader from "@shaders/blender-axes/vertex.glsl";
 import fragmentShader from "@shaders/blender-axes/fragment.glsl";
 
 type BlenderAxesUniforms = MapAsUniforms<{
   uFadeDistance: number;
   uCameraForward: THREE.Vector3;
+  uIsSideView: boolean;
 }>;
 
 type BlenderAxesState = {
@@ -141,6 +143,7 @@ class BlenderAxes implements Updatable, Destroyable {
     const uniforms: BlenderAxesUniforms = {
       uFadeDistance: { value: 0 },
       uCameraForward: { value: new THREE.Vector3() },
+      uIsSideView: new THREE.Uniform(false),
     };
 
     this.material = new THREE.ShaderMaterial({
@@ -167,6 +170,20 @@ class BlenderAxes implements Updatable, Destroyable {
 
   public setPosition(position: THREE.Vector3): void {
     this.lines.position.copy(position);
+  }
+
+  public setSideViewAxis(axis: SideViewAxis | null): void {
+    this.material.uniforms.uIsSideView.value = axis !== null;
+    if (!axis) {
+      this.geometry.setDrawRange(0, Infinity);
+      return;
+    }
+
+    // ? Ortho side views only keep the floor axis lying on screen, like Blender.
+    const lineOffset: AxisVertexOffset =
+      axis === "x" ? AxisVertexOffset.z : AxisVertexOffset.x;
+
+    this.geometry.setDrawRange(lineOffset, 2);
   }
 
   public update(): void {

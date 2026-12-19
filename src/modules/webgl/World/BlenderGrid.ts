@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import Experience, { Destroyable } from "@modules/webgl/Experience/Experience";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+import type { SideViewAxis } from "./types/view-axis";
 
 type BlenderGridState = {
   visible: boolean;
@@ -21,6 +22,9 @@ class BlenderGrid implements Destroyable {
     smallCellSize: 1,
     /** 10x the small cell, matching Blender's own level-to-level step ratio. */
     bigCellSize: 10,
+    // ? Like Blender, ortho side views stand the grid up to face the camera, tilted around the
+    // ? floor axis that stays on screen.
+    sideViewTiltDeg: 90,
   } as const;
 
   private readonly experience: Experience | null;
@@ -109,6 +113,16 @@ class BlenderGrid implements Destroyable {
   public setPosition(position: THREE.Vector3): void {
     this.smallGrid.position.copy(position);
     this.bigGrid.position.copy(position);
+  }
+
+  public setSideViewAxis(axis: SideViewAxis | null): void {
+    const tilt: number = THREE.MathUtils.degToRad(BlenderGrid.CONFIG.sideViewTiltDeg);
+    // ? Looking along z tilts around x, looking along x tilts around z.
+    const tiltX: number = axis === "z" ? tilt : 0;
+    const tiltZ: number = axis === "x" ? tilt : 0;
+
+    this.smallGrid.rotation.set(tiltX, 0, tiltZ);
+    this.bigGrid.rotation.set(tiltX, 0, tiltZ);
   }
 
   private addDebugFolders(): void {
