@@ -1,34 +1,41 @@
 @use "../../sass/utils/" as *;
 
+// ? Ratios from Blender's `view3d_gizmo_navigate_type.cc`.
 .view-gizmo {
-  // ? Distance from the center to a bubble whose axis lies flat on screen.
   --_radius: 40px;
-  --_bubble-size: 20px;
-  // ? Read by the `.square` utility class for width/height.
-  --_size: calc(var(--_radius) * 2 + var(--_bubble-size) * 2);
+  --_size: calc(var(--_radius) * 2);
+  --_bubble-radius: calc(var(--_radius) * 0.2);
+  --_axis-length: calc(var(--_radius) - var(--_bubble-radius));
+  --_line-width: calc(var(--_size) / 40);
+  --_ring-width: calc(var(--_size) / 60);
+  --_label-color: rgb(0 0 0 / 90%);
 
-  position: fixed;
+  position: absolute;
   top: 16px;
   left: 16px;
   z-index: 10;
-  // ? Only the bubbles are clickable, the empty square around them must not eat canvas input.
-  pointer-events: none;
+  border-radius: 50%;
+  user-select: none;
+
+  &:hover {
+    --_label-color: var(--color-black-100);
+
+    background-color: var(--color-white-10);
+  }
 
   &__axis {
-    /*
-      ? --_x/--_y/--_z: this axis' unit direction in view space, set per frame by ViewGizmo.tsx.
-      ? View space is Y-up and the screen is Y-down, hence the flip on --_screen-y.
-      ? --_z is +1 pointing straight at the camera, -1 straight away from it.
-    */
-    --_screen-x: calc(var(--_x, 0) * var(--_radius));
-    --_screen-y: calc(var(--_y, 0) * var(--_radius) * -1);
+    // ? --_x/--_y/--_z come from ViewGizmo.tsx. Screen Y points down, view Y points up.
+    --_screen-x: calc(var(--_x, 0) * var(--_axis-length));
+    --_screen-y: calc(var(--_y, 0) * var(--_axis-length) * -1);
+    // ? Fades toward the viewport background as the axis points away (50% to 100%).
+    --_faded-color: color-mix(in srgb,
+        var(--_color) calc((var(--_z, 0) + 1) * 25% + 50%),
+        var(--color-viewport-bg));
 
     position: absolute;
     top: 50%;
     left: 50%;
-    // ? Nearest axis draws on top, and axes fade as they point away, like Blender's.
     z-index: round(calc((var(--_z, 0) + 1) * 10));
-    opacity: calc(0.65 + var(--_z, 0) * 0.35);
 
     &--x {
       --_color: var(--color-axis-x);
@@ -44,60 +51,71 @@
   }
 
   &__line {
-    position: absolute;
-    top: -1px;
-    left: 0;
-
-    width: hypot(var(--_screen-x), var(--_screen-y));
-    height: 2px;
-
-    background-color: var(--_color);
-
-    transform-origin: left center;
-
-    rotate: atan2(var(--_screen-y), var(--_screen-x));
-
     display: flex;
+    position: absolute;
+    top: calc(var(--_line-width) / -2);
+    left: 0;
+    width: hypot(var(--_screen-x), var(--_screen-y));
+    height: var(--_line-width);
+    background-color: var(--_faded-color);
+    transform-origin: left center;
+    rotate: atan2(var(--_screen-y), var(--_screen-x));
+    // ? Lines of nearer axes overlap other bubbles, they must not swallow their clicks.
+    pointer-events: none;
+
+    &--negative {
+      display: none;
+    }
   }
 
   &__bubble {
     @include center-flex;
 
-    user-select: none;
-
     position: absolute;
     top: 0;
     left: 0;
+    width: calc(var(--_bubble-radius) * 2);
+    height: calc(var(--_bubble-radius) * 2);
 
-    width: var(--_bubble-size);
-    height: var(--_bubble-size);
+    padding: 0;
+    border: none;
 
     border-radius: 50%;
+    background-color: var(--_faded-color);
+    color: var(--_label-color);
 
-    background-color: var(--_color);
-    color: var(--color-black-100);
-
-    font-size: 11px;
+    font-size: calc(var(--_bubble-radius) * 1.25);
     font-weight: 700;
 
     cursor: pointer;
-    pointer-events: auto;
     translate: calc(var(--_screen-x) - 50%) calc(var(--_screen-y) - 50%);
+    scale: calc(1 + var(--_z, 0) * 0.08);
 
-    // ? `outline`, not `box-shadow`, so it doesn't replace the negative bubbles' inset ring.
     &:hover {
-      color: var(--color-white-80);
-      opacity: 1;
+      --_label-color: var(--color-white-100);
     }
 
     &--negative {
-      background-color: color-mix(in srgb, var(--_color) 35%, transparent);
-      box-shadow: inset 0 0 0 2px var(--_color);
-
-      // ? Blender only labels the negative poles on hover.
-      &:not(:hover) {
-        color: transparent;
-      }
+      background-color: color-mix(in srgb, var(--_faded-color) 25%, var(--color-viewport-bg));
+      box-shadow: inset 0 0 0 var(--_ring-width) var(--_faded-color);
+      color: transparent;
     }
+  }
+
+  &__bubble--negative:hover,
+  &__axis--facing &__bubble--negative {
+    color: var(--color-white-80);
+  }
+
+  &--aligned &__line--negative {
+    display: flex;
+  }
+
+  &__axis--facing &__bubble {
+    // box-shadow: inset 0 0 0 var(--_ring-width) color-mix(in srgb, var(--color-white-100) 50%, var(--_color));
+  }
+
+  &__axis--behind &__bubble {
+    opacity: 0;
   }
 }
