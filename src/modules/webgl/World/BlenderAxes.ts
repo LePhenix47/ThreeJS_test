@@ -172,8 +172,15 @@ class BlenderAxes implements Updatable, Destroyable {
     this.lines.position.copy(position);
   }
 
+  /** Draws only the on-screen floor axis in an ortho side view, all 3 axes otherwise (`null`). */
   public setSideViewAxis(axis: SideViewAxis | null): void {
     this.material.uniforms.uIsSideView.value = axis !== null;
+
+    /*
+      ? The draw range picks which slice of the vertex buffer the GPU draws, without touching the
+      ? buffer itself: `setDrawRange(start, count)` = draw `count` vertices starting at vertex
+      ? `start`. Each line is 2 vertices (see `AxisVertexOffset`), Infinity is three's "no limit".
+    */
     if (!axis) {
       this.geometry.setDrawRange(0, Infinity);
       return;

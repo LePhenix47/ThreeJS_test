@@ -167,12 +167,15 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.setPerspective(!this.isPerspective);
   };
 
-  /** Goes through the GUI state when debug is on, so its checkbox stays in sync. */
+  /** Switches to the perspective (`true`) or orthographic (`false`) camera. */
   public readonly setPerspective = (isPerspective: boolean): void => {
     if (isPerspective === this.isPerspective) return;
 
+    // ? With debug on, writing the GUI state keeps its checkbox in sync, and its `bind` callback
+    // ? already calls `toggleProjection`, hence the early return.
     if (this.guiRegistry) {
       this.guiRegistry.state.isPerspective = isPerspective;
+      return;
     }
 
     this.toggleProjection(isPerspective);

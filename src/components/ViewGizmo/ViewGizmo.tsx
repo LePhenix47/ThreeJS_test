@@ -7,6 +7,7 @@ import { InputAction } from "@utils/classes/key-bindings";
 import "./ViewGizmo.scss";
 
 export type ViewGizmoHandle = {
+  /** Rotates the gizmo to match the camera, call it every frame. */
   setOrientation: (cameraQuaternion: Quaternion) => void;
 };
 

@@ -115,6 +115,7 @@ class BlenderGrid implements Destroyable {
     this.bigGrid.position.copy(position);
   }
 
+  /** Stands the grid up to face the camera in an ortho side view, lays it flat otherwise (`null`). */
   public setSideViewAxis(axis: SideViewAxis | null): void {
     const tilt: number = THREE.MathUtils.degToRad(BlenderGrid.CONFIG.sideViewTiltDeg);
     // ? Looking along z tilts around x, looking along x tilts around z.
