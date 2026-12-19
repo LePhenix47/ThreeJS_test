@@ -16,6 +16,7 @@ type AxisSnapHost = {
   rotateUp(angle: number): void;
   getPolarAngle(): number;
   getAzimuthalAngle(): number;
+  onAxisSnap(): void;
 };
 
 /** Numpad 1/3/7 (+Shift) axis-snap, Blender's own view shortcuts. */
@@ -85,6 +86,7 @@ class AxisViewSnapper implements Destroyable {
   /** Tweens to a preset axis view, preserving the current zoom distance. */
   private snapToView({ azimuth, polar }: AxisView): void {
     this.activeTween?.kill();
+    this.host.onAxisSnap();
 
     const current = {
       polar: this.host.getPolarAngle(),

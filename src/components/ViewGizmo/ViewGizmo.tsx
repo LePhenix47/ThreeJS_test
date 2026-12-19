@@ -1,6 +1,7 @@
 import { JSX, useImperativeHandle, useRef } from "react";
 import { Quaternion, Vector3 } from "three";
 
+import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
 import { InputAction } from "@utils/classes/key-bindings";
 
 import "./ViewGizmo.scss";
@@ -69,9 +70,6 @@ const GIZMO_AXES: readonly GizmoAxis[] = [
   },
 ];
 
-// ? Blender's `AXIS_DEPTH_BIAS`: past this depth an axis points straight at/away from the camera.
-const ALIGNED_DEPTH = 0.99;
-
 const inverseCameraRotation = new Quaternion();
 const viewDirection = new Vector3();
 
@@ -84,6 +82,7 @@ function ViewGizmo({ ref, onSelect }: ViewGizmoProps): JSX.Element {
   useImperativeHandle(ref, () => ({
     setOrientation: (cameraQuaternion) => {
       const { current: axisElements } = axisElementsRef;
+      const { axisAlignedThreshold } = BlenderOrbitControls.CONFIG;
       inverseCameraRotation.copy(cameraQuaternion).invert();
 
       facingIdRef.current = null;
@@ -99,13 +98,13 @@ function ViewGizmo({ ref, onSelect }: ViewGizmoProps): JSX.Element {
         element.style.setProperty("--_y", `${y}`);
         element.style.setProperty("--_z", `${z}`);
 
-        const isFacing: boolean = z > ALIGNED_DEPTH;
+        const isFacing: boolean = z > axisAlignedThreshold;
         if (isFacing) facingIdRef.current = id;
 
         element.classList.toggle("view-gizmo__axis--facing", isFacing);
         element.classList.toggle(
           "view-gizmo__axis--behind",
-          z < -ALIGNED_DEPTH,
+          z < -axisAlignedThreshold,
         );
       }
 

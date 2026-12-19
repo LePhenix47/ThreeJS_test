@@ -57,7 +57,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   private readonly DEBUG_DEFAULTS: CameraGuiState = {
     isPerspective: true,
   } as const;
-  private guiRegistry: GUIStateRegistry<CameraGuiState>;
+  private guiRegistry: GUIStateRegistry<CameraGuiState> | null = null;
 
   private get sizes() {
     return this.experience!.sizes;
@@ -73,6 +73,10 @@ class Camera implements Resizable, Updatable, Destroyable {
 
   private get time() {
     return this.experience!.time;
+  }
+
+  private get isPerspective(): boolean {
+    return this.instance === this.perspectiveCamera;
   }
 
   private static halfHeightForDistance(distance: number): number {
@@ -149,15 +153,29 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private setControls(): void {
-    const controls = new BlenderOrbitControls(this.instance, this.canvas);
+    const controls = new BlenderOrbitControls(
+      this.instance,
+      this.canvas,
+      this.setPerspective,
+    );
     controls.enableDamping = false;
 
     this.controls = controls;
   }
 
   private readonly onToggleProjection = (): void => {
-    const { state } = this.guiRegistry;
-    state.isPerspective = !state.isPerspective;
+    this.setPerspective(!this.isPerspective);
+  };
+
+  /** Goes through the GUI state when debug is on, so its checkbox stays in sync. */
+  public readonly setPerspective = (isPerspective: boolean): void => {
+    if (isPerspective === this.isPerspective) return;
+
+    if (this.guiRegistry) {
+      this.guiRegistry.state.isPerspective = isPerspective;
+    }
+
+    this.toggleProjection(isPerspective);
   };
 
   // ? An orthographic camera has no perspective falloff to derive a frustum from, so its

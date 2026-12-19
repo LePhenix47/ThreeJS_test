@@ -1,4 +1,4 @@
-import { Camera } from "three";
+import { Camera, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/Addons.js";
 
 import type { CursorHandle } from "@components/Cursor/Cursor";
@@ -21,6 +21,11 @@ import type { InputAction } from "@utils/classes/key-bindings";
  * handlers both check it before requesting their own Pointer Lock.
  */
 class BlenderOrbitControls extends OrbitControls {
+  public static readonly CONFIG = {
+    // ? Blender's `AXIS_DEPTH_BIAS`: past this, the view counts as looking straight down an axis.
+    axisAlignedThreshold: 0.99,
+  } as const;
+
   private readonly axisViewSnapper: AxisViewSnapper;
   private readonly middleDragNavigator: MiddleDragNavigator;
   private readonly walkController: WalkController;
@@ -28,7 +33,8 @@ class BlenderOrbitControls extends OrbitControls {
 
   constructor(
     object: Camera,
-    domElement: HTMLElement | SVGElement | null = null,
+    domElement: HTMLElement | SVGElement | null,
+    private readonly setPerspective: (isPerspective: boolean) => void,
   ) {
     super(object, domElement);
 
@@ -52,6 +58,20 @@ class BlenderOrbitControls extends OrbitControls {
   /** Hands the view gizmo the camera's orientation every frame, see `update()`. */
   public attachViewGizmoHandle(handle: ViewGizmoHandle): void {
     this.viewGizmoHandle = handle;
+  }
+
+  /** Blender's Auto Perspective: snapping to an axis view switches to orthographic. */
+  public onAxisSnap(): void {
+    this.setPerspective(false);
+  }
+
+  /** Blender's Auto Perspective: orbiting out of an axis view switches back to perspective. */
+  public onOrbitStart(): void {
+    const { axisAlignedThreshold } = BlenderOrbitControls.CONFIG;
+    const { x, y, z } = this.object.getWorldDirection(new Vector3());
+    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < axisAlignedThreshold) return;
+
+    this.setPerspective(true);
   }
 
   /** Forwards to `AxisViewSnapper`, so a gizmo click tweens exactly like its numpad shortcut. */

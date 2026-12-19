@@ -21,6 +21,7 @@ type MiddleDragHost = {
   dollyOut(scale: number): void;
   getDistance(): number;
   update(): boolean;
+  onOrbitStart(): void;
 };
 
 /**
@@ -151,6 +152,7 @@ class MiddleDragNavigator extends PointerLockFeature {
     this.dragMode = this.pendingDragMode;
     this.pendingDragMode = null;
     this.host.enabled = false;
+    if (this.dragMode === "rotate") this.host.onOrbitStart();
     this.virtualCursor.show(
       this.dragCanvasRect.left + this.dragCursorPosition.x,
       this.dragCanvasRect.top + this.dragCursorPosition.y,
