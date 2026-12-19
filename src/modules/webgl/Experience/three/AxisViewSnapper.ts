@@ -6,7 +6,7 @@ import { shortestAngleDelta } from "@/utils/numbers/math";
 import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type AxisView = {
-  readonly azimuth: number | null;
+  readonly azimuth: number;
   readonly polar: number;
 };
 
@@ -21,8 +21,8 @@ type AxisSnapHost = {
 /** Numpad 1/3/7 (+Shift) axis-snap, Blender's own view shortcuts. */
 class AxisViewSnapper implements Destroyable {
   public static readonly CONFIG = {
-    // ? `azimuth: null` means "leave horizontal orbit untouched" — at the poles (top/bottom) it
-    // ? has no visual meaning, so snapping it would just spin the view for no reason.
+    // ? At the poles (top/bottom) azimuth sets the view's roll. 0 keeps X pointing right, like
+    // ? Blender's top/bottom views.
     views: new Map<InputAction, AxisView>(
       Object.entries({
         [InputAction.ViewFront]: {
@@ -41,9 +41,12 @@ class AxisViewSnapper implements Destroyable {
           azimuth: MathUtils.degToRad(-90),
           polar: MathUtils.degToRad(90),
         },
-        [InputAction.ViewTop]: { azimuth: null, polar: MathUtils.degToRad(0) },
+        [InputAction.ViewTop]: {
+          azimuth: MathUtils.degToRad(0),
+          polar: MathUtils.degToRad(0),
+        },
         [InputAction.ViewBottom]: {
-          azimuth: null,
+          azimuth: MathUtils.degToRad(0),
           polar: MathUtils.degToRad(180),
         },
       }) as Array<[InputAction, AxisView]>,
@@ -87,14 +90,9 @@ class AxisViewSnapper implements Destroyable {
       polar: this.host.getPolarAngle(),
       azimuth: this.host.getAzimuthalAngle(),
     };
-    // ? `azimuth: null` (top/bottom views) means "leave horizontal orbit untouched" — target it
-    // ? at its own current value so the tween below is a no-op on that axis instead of branching.
     const target = {
       polar,
-      azimuth:
-        azimuth === null
-          ? current.azimuth
-          : current.azimuth + shortestAngleDelta(current.azimuth, azimuth),
+      azimuth: current.azimuth + shortestAngleDelta(current.azimuth, azimuth),
     };
     const progress = { ...current };
 
