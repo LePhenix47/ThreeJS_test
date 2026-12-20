@@ -22,6 +22,9 @@ class ProjectionSwitcher {
   public readonly perspective: THREE.PerspectiveCamera;
   public readonly orthographic: THREE.OrthographicCamera;
 
+  // ? Only an ortho camera created here gets its near/far moved, one the app brought keeps its own.
+  private readonly ownsOrthographic: boolean;
+
   /**
    * `camera` is the one the app starts with. Its counterpart is the one passed in if any, else it
    * gets created here with the same near/far.
@@ -36,6 +39,7 @@ class ProjectionSwitcher {
       this.perspective = camera;
       this.orthographic =
         orthographicCamera ?? new THREE.OrthographicCamera(-1, 1, 1, -1, near, far);
+      this.ownsOrthographic = !orthographicCamera;
       return;
     }
 
@@ -44,6 +48,7 @@ class ProjectionSwitcher {
     const { fallbackFov } = ProjectionSwitcher.CONFIG;
 
     this.orthographic = camera;
+    this.ownsOrthographic = false;
     this.perspective =
       perspectiveCamera ?? new THREE.PerspectiveCamera(fallbackFov, aspect, near, far);
   }
@@ -76,7 +81,8 @@ class ProjectionSwitcher {
    *   (`camera.aspect = ...`) already updates;
    * - its clip range is centered on the target (`distance` ahead), reaching the perspective `far`
    *   on each side, and grows with the zoom-out like the visible area. Like Blender, nothing near
-   *   the target gets clipped, and the grid's fade is symmetric around it.
+   *   the target gets clipped, and the grid's fade is symmetric around it. Only for an ortho
+   *   camera created here, yours keeps its near/far.
    */
   public syncOrthographic(distance: number): void {
     const { orthographic } = this;
@@ -84,8 +90,9 @@ class ProjectionSwitcher {
     const { top: halfHeight, zoom } = orthographic;
 
     const halfWidth: number = halfHeight * aspect;
-    const near: number = distance - reach / zoom;
-    const far: number = distance + reach / zoom;
+    const { ownsOrthographic } = this;
+    const near: number = ownsOrthographic ? distance - reach / zoom : orthographic.near;
+    const far: number = ownsOrthographic ? distance + reach / zoom : orthographic.far;
     if (orthographic.right === halfWidth && orthographic.near === near && orthographic.far === far) {
       return;
     }

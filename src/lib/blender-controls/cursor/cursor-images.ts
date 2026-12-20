@@ -1,6 +1,4 @@
-import cursorMac from "./assets/cursor-mac.svg";
-import cursorUbuntu from "./assets/cursor-ubuntu.svg";
-import cursorWindows from "./assets/cursor-windows.png";
+import { cursorMac, cursorUbuntu, cursorWindows } from "./cursor-image-data";
 
 export type Platform = "windows" | "mac" | "ubuntu";
 

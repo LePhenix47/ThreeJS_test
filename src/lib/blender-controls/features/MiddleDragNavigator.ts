@@ -206,6 +206,8 @@ class MiddleDragNavigator extends PointerLockFeature {
     if (!domElement) return;
 
     const { clientHeight } = domElement;
+    // ? A hidden or collapsed canvas has no height: dividing by it would turn the camera into NaN for good.
+    if (clientHeight === 0) return;
     const { rotateSpeed } = this.host;
     const fullTurn: number = THREE.MathUtils.degToRad(360);
 

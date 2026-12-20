@@ -118,9 +118,8 @@ class World implements Updatable, Destroyable {
     registry.bind("helpersPosZ", this.updateHelpersPositions);
   }
 
-  public update(): void {
-    this.viewport.update();
-  }
+  // ? The viewport follows the controls by itself, nothing to do per frame yet.
+  public update(): void {}
 
   public destroy(): void {
     this.environment?.destroy();

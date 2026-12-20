@@ -73,7 +73,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   /** The active camera. The controls swap it on Numpad 5 / Auto Perspective, so always read it from there. */
   public get instance(): THREE.PerspectiveCamera | THREE.OrthographicCamera {
     // ? OrbitControls types `object` as any `Camera`, the lib only ever puts one of these two in it.
-    return this.controls.object as THREE.PerspectiveCamera | THREE.OrthographicCamera;
+    return this.controls.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
   }
 
   constructor({ persistence }: CameraConstructor = {}) {

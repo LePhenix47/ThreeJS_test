@@ -1,0 +1,40 @@
+{
+  "name": "three-blender-controls",
+  "version": "0.1.0",
+  "description": "Blender-style viewport navigation for three.js: middle-mouse orbit, pan and zoom, numpad views, walk mode, view gizmo, grid and axes.",
+  "keywords": [
+    "three",
+    "threejs",
+    "blender",
+    "controls",
+    "orbit",
+    "viewport",
+    "gizmo"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./blender-controls.css": "./blender-controls.css"
+  },
+  "files": [
+    "dist",
+    "blender-controls.css"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "bun run build:js && bun run build:types",
+    "build:js": "bun build index.ts --outdir dist --target browser --format esm --sourcemap=external --external three --external \"three/*\"",
+    "build:types": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "bun run build"
+  },
+  "peerDependencies": {
+    "three": ">=0.186.0"
+  }
+}

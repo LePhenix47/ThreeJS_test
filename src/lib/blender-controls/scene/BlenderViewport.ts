@@ -30,8 +30,8 @@ export type BlenderViewportOptions = Partial<{
 }>;
 
 /**
- * Makes a scene look like Blender's viewport: background, grid, colored axes and mist. Also keeps
- * the grid and axes in sync with the controls (ortho side views). Call `update()` every frame.
+ * Makes a scene look like Blender's viewport: background, grid, colored axes and mist. Keeps the
+ * grid and axes in sync with the controls by itself (fades, ortho side views), on each `controls.update()`.
  */
 class BlenderViewport {
   public static readonly CONFIG = {
@@ -81,6 +81,7 @@ class BlenderViewport {
     this.setPosition({ x: 0, y: 0, z: 0 });
 
     this.controls.addEventListener("sideviewchange", this.onSideViewChange);
+    this.controls.addEventListener("update", this.onControlsUpdate);
   }
 
   /**
@@ -100,13 +101,10 @@ class BlenderViewport {
     this.axes.position.set(x, y + axesLift, z);
   }
 
-  /** Feeds the axes' fade the current camera, call it every frame after the controls' update. */
-  public update(): void {
-    this.axes.update(this.controls.object, this.controls.getDistance());
-  }
 
   public dispose(): void {
     this.controls.removeEventListener("sideviewchange", this.onSideViewChange);
+    this.controls.removeEventListener("update", this.onControlsUpdate);
 
     this.scene.remove(this.grid, this.axes);
     if (this.scene.fog === this.fog) this.scene.fog = null;
@@ -114,6 +112,11 @@ class BlenderViewport {
     this.grid.dispose();
     this.axes.dispose();
   }
+
+  /** Feeds the axes' fade the camera as this frame left it. */
+  private onControlsUpdate = (): void => {
+    this.axes.update(this.controls.camera, this.controls.getDistance());
+  };
 
   /** Ortho side views stand the grid up and keep one axis line, like Blender. */
   private onSideViewChange = ({ axis }: { axis: SideViewAxis | null }): void => {

@@ -41,7 +41,7 @@ export type BlenderControlsOptions = Partial<{
   autoPerspective: boolean;
   /**
    * Swaps between a perspective and an orthographic camera by itself (Numpad 5, Auto Perspective).
-   * Render with `controls.object`, it's always the active camera. `false` only emits
+   * Render with `controls.camera`, it's always the active camera. `false` only emits
    * `projectionchange` and leaves the swap to you.
    */
   manageProjection: boolean;
@@ -65,7 +65,7 @@ export type BlenderControlsOptions = Partial<{
 
 export type BlenderControlsEventMap = OrbitControlsEventMap & {
   /**
-   * The projection changed. With `manageProjection` (default) the swap is done and `controls.object`
+   * The projection changed. With `manageProjection` (default) the swap is done and `controls.camera`
    * is the new camera. Without it, this is a request: swap the camera, then set `controls.object`.
    */
   projectionchange: { isPerspective: boolean };
@@ -73,6 +73,8 @@ export type BlenderControlsEventMap = OrbitControlsEventMap & {
   sideviewchange: { axis: SideViewAxis | null };
   walkstart: Record<never, never>;
   walkend: { confirmed: boolean };
+  /** Fired at the end of every `update()`, once the camera is in place for this frame. */
+  update: Record<never, never>;
 };
 
 type BlenderControlsEventType = Extract<keyof BlenderControlsEventMap, string>;
@@ -109,8 +111,11 @@ class BlenderControls extends OrbitControls {
   private viewGizmo: ViewGizmoHandle | null = null;
   private sideViewAxis: SideViewAxis | null = null;
   private readonly viewDirection = new THREE.Vector3();
-  // ? The camera's `up` at creation. Orbiting over the top turns `object.up` with the camera, this stays.
-  private readonly worldUp: THREE.Vector3;
+  /**
+   * The camera's `up` at creation: orbit and walk turn around it. Orbiting over the top turns
+   * `object.up` with the camera, `dispose()` puts it back to this.
+   */
+  public readonly worldUp: THREE.Vector3;
   // ? -1 when a drag starts upside down: horizontal drags turn the other way, so they still follow
   // ? the mouse on screen. Kept for the whole drag, like Blender, so going over the top mid-drag doesn't flip it.
   private orbitYawSign = 1;
@@ -128,6 +133,14 @@ class BlenderControls extends OrbitControls {
   /** The orthographic camera `manageProjection` switches to, `null` when it's off. Its frustum is resized on each switch. */
   public get orthographicCamera(): THREE.OrthographicCamera | null {
     return this.projectionSwitcher?.orthographic ?? null;
+  }
+
+  /**
+   * The camera to render with: `renderer.render(scene, controls.camera)`. With `manageProjection`
+   * it's whichever camera is active, so it changes on Numpad 5. Same as OrbitControls' `object`.
+   */
+  public get camera(): THREE.Camera {
+    return this.object;
   }
 
   /** True unless the active camera is orthographic. */
@@ -331,11 +344,13 @@ class BlenderControls extends OrbitControls {
 
     this.viewGizmo?.setOrientation(this.object.quaternion);
     this.updateSideViewAxis();
+    this.emit("update", {});
 
     return hasChanged;
   }
 
   public override dispose(): void {
+    this.object.up.copy(this.worldUp);
     this.axisViewSnapper.destroy();
     this.middleDragNavigator.destroy();
     this.walkController.destroy();

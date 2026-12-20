@@ -5,6 +5,7 @@ import PointerLockFeature from "./PointerLockFeature";
 
 type WalkHost = {
   readonly object: THREE.Camera;
+  readonly worldUp: THREE.Vector3;
   target: THREE.Vector3;
   readonly domElement: HTMLElement | SVGElement | null;
   enabled: boolean;
@@ -33,7 +34,6 @@ class WalkController extends PointerLockFeature {
     bottomLimit: THREE.MathUtils.degToRad(-80),
   } as const;
 
-  private static readonly WORLD_UP = new THREE.Vector3(0, 1, 0);
   private static readonly LOCAL_RIGHT = new THREE.Vector3(1, 0, 0);
 
   private active = false;
@@ -111,21 +111,22 @@ class WalkController extends PointerLockFeature {
    */
   private onPointerMove = ({ movementX, movementY }: PointerEvent): void => {
     const { topLimit, bottomLimit } = WalkController.CONFIG;
-    const { WORLD_UP, LOCAL_RIGHT } = WalkController;
+    const { LOCAL_RIGHT } = WalkController;
+    const { worldUp } = this.host;
     const { lookSensitivity } = this.settings;
     const { quaternion } = this.camera;
 
     // ? Upside down, turning the other way keeps the view following the mouse on screen.
     const cameraUp: THREE.Vector3 = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
-    const yawSign: number = cameraUp.dot(WORLD_UP) < 0 ? 1 : -1;
+    const yawSign: number = cameraUp.dot(worldUp) < 0 ? 1 : -1;
     quaternion.premultiply(
-      new THREE.Quaternion().setFromAxisAngle(WORLD_UP, yawSign * movementX * lookSensitivity),
+      new THREE.Quaternion().setFromAxisAngle(worldUp, yawSign * movementX * lookSensitivity),
     );
 
     // ? Like Blender, the limit only blocks tilting further past it, it never pulls the view back.
     const pitch: number = -movementY * lookSensitivity;
     const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion);
-    const elevation: number = Math.asin(THREE.MathUtils.clamp(forward.dot(WORLD_UP), -1, 1));
+    const elevation: number = Math.asin(THREE.MathUtils.clamp(forward.dot(worldUp), -1, 1));
     const isPastLimit: boolean =
       (elevation > topLimit && pitch > 0) || (elevation < bottomLimit && pitch < 0);
     if (isPastLimit) return;
@@ -221,7 +222,7 @@ class WalkController extends PointerLockFeature {
     const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion);
     const right: THREE.Vector3 = new THREE.Vector3(1, 0, 0)
       .applyQuaternion(quaternion)
-      .projectOnPlane(WalkController.WORLD_UP)
+      .projectOnPlane(this.host.worldUp)
       .normalize();
 
     const moveDirection = new THREE.Vector3();
