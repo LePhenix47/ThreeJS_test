@@ -40,6 +40,7 @@ The CSS styles the view gizmo and the cursor shown during drags. Without it, bot
 | Ctrl + Shift + middle drag | Dolly |
 | Wheel | Zoom |
 | Numpad 1 / 3 / 7, Shift for the opposite side | Front / right / top view |
+| Numpad 4 / 6 / 8 / 2 | Orbit left / right / up / down by 15° (`settings.snap.orbitStepDeg`) |
 | Numpad 5 | Perspective / orthographic |
 | Shift + F | Walk mode: WASD, Numpad + / − for speed, left click keeps, right click cancels |
 

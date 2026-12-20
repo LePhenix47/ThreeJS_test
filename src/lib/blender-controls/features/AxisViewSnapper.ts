@@ -27,6 +27,7 @@ type SnapTween = {
 
 export type SnapSettings = {
   duration: number; // ? Seconds, 0 snaps instantly
+  orbitStepDeg: number; // ? Degrees per Numpad 4/6/8/2 press, Blender's "Rotation Amount"
 };
 
 type AxisSnapHost = {
@@ -59,7 +60,7 @@ class AxisViewSnapper {
         bottom: { action: "viewBottom", azimuthDeg: 0, polarDeg: 180 },
       }) as Array<[AxisViewName, AxisView]>,
     ),
-    defaults: { duration: 0.35 } satisfies SnapSettings,
+    defaults: { duration: 0.35, orbitStepDeg: 15 } satisfies SnapSettings,
     // ? Straight up/down loses the azimuth (and with it the view's roll), OrbitControls stops just short too.
     poleMargin: 0.000_001,
   } as const;

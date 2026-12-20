@@ -52,6 +52,7 @@ const CURSOR_STYLE_FIELDS: readonly CursorStyleField[] = [
 
 const NUMBER_FIELDS: readonly NumberField[] = [
   { group: "snap", key: "duration", label: "Snap duration (s)", step: 0.05 },
+  { group: "snap", key: "orbitStepDeg", label: "Numpad orbit step (°)", step: 1 },
   { group: "walk", key: "speed", label: "Walk speed", step: 0.5 },
   { group: "walk", key: "speedStep", label: "Walk speed step", step: 0.05 },
   {

@@ -38,6 +38,9 @@
       "@modules/*": [
         "./src/modules/*"
       ],
+      "@lib/blender-controls": [
+        "./src/lib/blender-controls/index.ts"
+      ],
       "@lib/*": [
         "./src/lib/*"
       ],

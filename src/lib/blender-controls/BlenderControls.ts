@@ -204,6 +204,11 @@ class BlenderControls extends OrbitControls {
     );
 
     this.keyBindings.on("toggleProjection", this.onToggleProjection);
+    // ? Same directions as dragging the mouse that way.
+    this.keyBindings.on("orbitLeft", () => this.orbitStep(-1, 0));
+    this.keyBindings.on("orbitRight", () => this.orbitStep(1, 0));
+    this.keyBindings.on("orbitUp", () => this.orbitStep(0, -1));
+    this.keyBindings.on("orbitDown", () => this.orbitStep(0, 1));
   }
 
   /** Shows `handle` during pointer-locked drags instead of the built-in cursor, e.g. a React component. */
@@ -376,6 +381,18 @@ class BlenderControls extends OrbitControls {
     }
 
     return new ProjectionSwitcher(camera, cameras);
+  }
+
+  /**
+   * Blender's Numpad 4/6/8/2: one `settings.snap.orbitStepDeg` turn, handled like a tiny drag so
+   * upside-down views and Auto Perspective behave the same.
+   */
+  private orbitStep(horizontal: number, vertical: number): void {
+    if (!this.enabled) return;
+
+    const step: number = THREE.MathUtils.degToRad(this.settings.snap.orbitStepDeg);
+    this.onOrbitStart();
+    this.orbit(horizontal * step, vertical * step);
   }
 
   private onToggleProjection = (): void => {

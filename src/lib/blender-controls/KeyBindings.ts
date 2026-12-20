@@ -11,6 +11,10 @@ export const DEFAULT_BINDINGS = {
   viewLeft: "Shift+Numpad3",
   viewTop: "Numpad7",
   viewBottom: "Shift+Numpad7",
+  orbitLeft: "Numpad4",
+  orbitRight: "Numpad6",
+  orbitUp: "Numpad8",
+  orbitDown: "Numpad2",
   toggleWalk: "Shift+KeyF",
   moveForward: "KeyW",
   moveBack: "KeyS",
@@ -44,6 +48,14 @@ export function isBlenderAction(key: string): key is BlenderAction {
 }
 
 /** `event.code`s of the modifier keys themselves, which only ever prefix a combo. */
+// ? Held down, these fire again on each OS key repeat like Blender's. Every other action fires once per press.
+const REPEATABLE_ACTIONS: ReadonlySet<BlenderAction> = new Set<BlenderAction>([
+  "orbitLeft",
+  "orbitRight",
+  "orbitUp",
+  "orbitDown",
+]);
+
 const MODIFIER_CODES = new Set<string>([
   "ControlLeft",
   "ControlRight",
@@ -181,7 +193,7 @@ class KeyBindings {
 
     event.preventDefault();
     // ? OS key repeat would fire one-shot actions (toggle projection...) over and over.
-    if (this.heldActions.has(action)) return;
+    if (this.heldActions.has(action) && !REPEATABLE_ACTIONS.has(action)) return;
 
     this.heldActions.set(action, event.code);
     this.listeners.get(action)?.();
