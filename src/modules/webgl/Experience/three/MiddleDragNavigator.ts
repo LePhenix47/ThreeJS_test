@@ -3,6 +3,7 @@ import { Camera, MathUtils, MOUSE, Vector3 } from "three";
 import type { CursorHandle } from "@components/Cursor/Cursor";
 import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
 import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
+import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 import { wrapValue } from "@/utils/numbers/math";
 
 type MiddleDragMode = "rotate" | "pan" | "zoom" | "dolly";
@@ -25,8 +26,9 @@ type MiddleDragHost = {
 };
 
 /**
- * Middle-mouse drag for orbit/pan/zoom/dolly (plain/Shift/Ctrl/Shift+Ctrl), Blender's own
- * viewport navigation. Dispatch is handled entirely by this class' own pointer listeners, not
+ * Middle-mouse drag for orbit/pan/zoom/dolly, Blender's own viewport navigation. Plain drag
+ * orbits, the other modes come from the modifiers bound to them in {@link KeyBindings}
+ * (Shift/Ctrl/Ctrl+Shift by default). Dispatch is handled entirely by this class' own pointer listeners, not
  * `mouseButtons` + `OrbitControls`' native dispatch — that only supports a binary flip (a
  * modifier key swaps a button between two mapped actions), which can't represent four distinct
  * actions on one button.
@@ -42,7 +44,16 @@ class MiddleDragNavigator extends PointerLockFeature {
     // ? to retune by feel once tested with a real mouse.
     zoomDragSensitivity: 0.08,
     dollyDragSensitivity: 0.003,
+    dragModes: new Map<string, MiddleDragMode>(
+      Object.entries({
+        [InputAction.PanDrag]: "pan",
+        [InputAction.ZoomDrag]: "zoom",
+        [InputAction.DollyDrag]: "dolly",
+      } as const),
+    ),
   } as const;
+
+  private readonly keyBindings: KeyBindings;
 
   private dragMode: MiddleDragMode | null = null;
   private pendingDragMode: MiddleDragMode | null = null;
@@ -73,7 +84,7 @@ class MiddleDragNavigator extends PointerLockFeature {
     }
 
     event.preventDefault();
-    this.pendingDragMode = MiddleDragNavigator.resolveDragMode(event);
+    this.pendingDragMode = this.resolveDragMode(event);
     this.dragCanvasRect = domElement.getBoundingClientRect();
     this.dragCursorPosition.x = event.clientX - this.dragCanvasRect.left;
     this.dragCursorPosition.y = event.clientY - this.dragCanvasRect.top;
@@ -111,16 +122,22 @@ class MiddleDragNavigator extends PointerLockFeature {
     document.exitPointerLock();
   };
 
-  private static resolveDragMode(event: PointerEvent): MiddleDragMode {
-    if (event.shiftKey && event.ctrlKey) return "dolly";
-    if (event.ctrlKey) return "zoom";
-    if (event.shiftKey) return "pan";
+  /** Drag mode bound to the modifiers held at drag start, orbit when none match. */
+  private resolveDragMode(event: PointerEvent): MiddleDragMode {
+    const action: InputAction | undefined =
+      this.keyBindings.resolveModifierAction(event);
+    if (!action) return "rotate";
 
-    return "rotate";
+    // ? A modifier combo bound to a non-drag action (e.g. rebound by hand) also falls back to orbit.
+    return MiddleDragNavigator.CONFIG.dragModes.get(action) ?? "rotate";
   }
 
   constructor(private readonly host: MiddleDragHost) {
     super();
+
+    const keyBindings = KeyBindings.instance;
+    if (!keyBindings) throw new Error("KeyBindings instance not found");
+    this.keyBindings = keyBindings;
 
     this.host.domElement?.addEventListener(
       "pointerdown",

@@ -22,7 +22,20 @@ const ACTIONS = [
   { id: "MoveBack", defaultCombo: "KeyS" },
   { id: "MoveLeft", defaultCombo: "KeyA" },
   { id: "MoveRight", defaultCombo: "KeyD" },
+  // ? Modifier-only combos, held while middle-dragging to pick the drag mode (plain drag orbits).
+  // ? Read through `resolveModifierAction`, never dispatched on keydown.
+  { id: "PanDrag", defaultCombo: "Shift" },
+  { id: "ZoomDrag", defaultCombo: "Ctrl" },
+  { id: "DollyDrag", defaultCombo: "Ctrl+Shift" },
 ] as const;
+
+/** `event.code`s of the modifier keys themselves, which only ever prefix a combo. */
+const MODIFIER_CODES = new Set<string>([
+  "ControlLeft",
+  "ControlRight",
+  "ShiftLeft",
+  "ShiftRight",
+]);
 
 /** `InputAction.ViewFront === "ViewFront"` — an enum-like value generated from {@link ACTIONS}. */
 export const InputAction = Object.fromEntries(
@@ -37,7 +50,7 @@ type ActionListener = () => void;
 
 /**
  * One row per `InputAction`, holding the physical combo currently bound to it (`event.code`, or
- * `Ctrl+${event.code}`/`Shift+${event.code}` for a modified combo). Backed by {@link GUIStateRegistry}
+ * prefixed with `Ctrl+`, `Shift+` or `Ctrl+Shift+` for a modified combo). Backed by {@link GUIStateRegistry}
  * so it's persisted and user-remappable instead of a hardcoded table.
  */
 type KeyBindingsState = Record<InputAction, string>;
@@ -68,6 +81,9 @@ class KeyBindings {
   // ? Set while the debug GUI is waiting for the next keypress to rebind one action; the next
   // ? `keydown` is consumed as the new combo for this field instead of dispatched as an action.
   private rebindingField: InputAction | null = null;
+  // ? Modifiers held so far while rebinding. Committed on release instead of on press, since
+  // ? Ctrl then Shift must give "Ctrl+Shift", not stop at "Ctrl".
+  private pendingModifierCombo: string | null = null;
 
   /** Rebuilds the combo→action lookup from the current state, dropping any unbound ("") fields. */
   private static buildComboMap(
@@ -85,12 +101,25 @@ class KeyBindings {
     return `${field}: ${combo || "(unbound)"}`;
   }
 
-  /** Turns a `keydown`/`keyup` event into its composite combo string (`"Ctrl+Numpad1"`, `"KeyW"`, ...). */
-  private static resolveCombo(event: KeyboardEvent): string {
-    if (event.ctrlKey) return `Ctrl+${event.code}`;
-    if (event.shiftKey) return `Shift+${event.code}`;
+  /** Modifiers held during `event` as a combo prefix (`"Ctrl+Shift"`, `"Shift"`, or `""` for none). */
+  private static resolveModifiers({
+    ctrlKey,
+    shiftKey,
+  }: Pick<KeyboardEvent, "ctrlKey" | "shiftKey">): string {
+    // ? Fixed Ctrl → Shift order, so pressing Shift before Ctrl still yields the same combo string.
+    const modifiers: string[] = [];
+    if (ctrlKey) modifiers.push("Ctrl");
+    if (shiftKey) modifiers.push("Shift");
 
-    return event.code;
+    return modifiers.join("+");
+  }
+
+  /** Turns a `keydown`/`keyup` event into its composite combo string (`"Ctrl+Shift+Numpad1"`, `"KeyW"`, ...). */
+  private static resolveCombo(event: KeyboardEvent): string {
+    const modifiers: string = KeyBindings.resolveModifiers(event);
+    const { code } = event;
+
+    return modifiers ? `${modifiers}+${code}` : code;
   }
 
   constructor() {
@@ -116,7 +145,7 @@ class KeyBindings {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.rebindingField) {
       event.preventDefault();
-      this.applyRebind(this.rebindingField, KeyBindings.resolveCombo(event));
+      this.captureRebind(this.rebindingField, event);
       return;
     }
 
@@ -133,6 +162,12 @@ class KeyBindings {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
+    // ? Releasing a modifier with no other key pressed binds the modifiers alone.
+    if (this.rebindingField && this.pendingModifierCombo) {
+      this.applyRebind(this.rebindingField, this.pendingModifierCombo);
+      return;
+    }
+
     const action = this.comboToAction.get(KeyBindings.resolveCombo(event));
     if (action === undefined) return;
 
@@ -152,6 +187,14 @@ class KeyBindings {
   /** True while `action`'s bound combo is currently held down. */
   public isHeld(action: InputAction): boolean {
     return this.heldActions.has(action);
+  }
+
+  /**
+   * Action bound to the modifiers held during `event` alone (`"Shift"`, `"Ctrl+Shift"`, ...), for
+   * mouse input picking its behavior from modifier keys. `undefined` when none match.
+   */
+  public resolveModifierAction(event: MouseEvent): InputAction | undefined {
+    return this.comboToAction.get(KeyBindings.resolveModifiers(event));
   }
 
   /** Detaches the `keydown`/`keyup` listeners and disposes the debug GUI registry, if any. */
@@ -207,12 +250,24 @@ class KeyBindings {
   /** Arms `field` to capture the next keydown as its new combo, flipping the button's label to prompt for it. */
   private startRebind(field: InputAction, controller: Controller): void {
     this.rebindingField = field;
-    controller.name(`${field}: press a key...`);
+    controller.name(`${field}: press a key or modifiers...`);
+  }
+
+  /** Rebinds `field` to the pressed combo, or holds a lone modifier back until release. */
+  private captureRebind(field: InputAction, event: KeyboardEvent): void {
+    // ? Another modifier could still join (Ctrl then Shift), `onKeyUp` commits on release.
+    if (MODIFIER_CODES.has(event.code)) {
+      this.pendingModifierCombo = KeyBindings.resolveModifiers(event);
+      return;
+    }
+
+    this.applyRebind(field, KeyBindings.resolveCombo(event));
   }
 
   /** Commits `combo` as `field`'s new binding, clearing it from any other field that held it. */
   private applyRebind(field: InputAction, combo: string): void {
     this.rebindingField = null;
+    this.pendingModifierCombo = null;
     if (!this.guiRegistry) return;
 
     const { state } = this.guiRegistry;
