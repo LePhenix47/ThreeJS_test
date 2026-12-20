@@ -19,8 +19,8 @@ type SphericalAngles = {
 type SnapTween = {
   readonly from: SphericalAngles;
   readonly to: SphericalAngles;
-  // ? How far the tween has already rotated the camera, see `tick()`.
-  readonly applied: SphericalAngles;
+  // ? Orbit distance at snap start, kept for the whole tween so a snap never zooms.
+  readonly distance: number;
   readonly startTime: number;
 };
 
@@ -30,14 +30,21 @@ export type SnapSettings = {
 
 type AxisSnapHost = {
   enabled: boolean;
-  rotateLeft(angle: number): void;
-  rotateUp(angle: number): void;
+  readonly object: THREE.Camera;
+  readonly target: THREE.Vector3;
   getPolarAngle(): number;
   getAzimuthalAngle(): number;
+  getDistance(): number;
   onAxisSnap(): void;
 };
 
-/** Blender's numpad views (1/3/7, Shift for the opposite side): tweens the camera onto an axis. */
+/**
+ * Blender's numpad views (1/3/7, Shift for the opposite side): tweens the camera onto an axis.
+ *
+ * Each frame it places the camera at the tween's angle around the target, and the host's
+ * `update()` aims it right after, like any other camera move. It never calls back into the host's
+ * update itself.
+ */
 class AxisViewSnapper {
   public static readonly CONFIG = {
     // ? At the poles (top/bottom) azimuth sets the view's roll, 0 keeps X pointing right like Blender.
@@ -52,9 +59,16 @@ class AxisViewSnapper {
       }) as Array<[AxisViewName, AxisView]>,
     ),
     defaults: { duration: 0.35 } satisfies SnapSettings,
+    // ? Straight up/down loses the azimuth (and with it the view's roll), OrbitControls stops just short too.
+    poleMargin: 0.000001,
   } as const;
 
   private tween: SnapTween | null = null;
+
+  // ? Reused every frame instead of allocating.
+  private readonly offset = new THREE.Vector3();
+  private readonly yUpToCameraUp = new THREE.Quaternion();
+  private static readonly Y_UP = new THREE.Vector3(0, 1, 0);
 
   constructor(
     private readonly host: AxisSnapHost,
@@ -86,15 +100,25 @@ class AxisViewSnapper {
       azimuth: from.azimuth + shortestAngleDelta(from.azimuth, targetAzimuth),
     };
 
-    this.tween = { from, to, applied: { ...from }, startTime: performance.now() };
+    this.tween = {
+      from,
+      to,
+      distance: this.host.getDistance(),
+      startTime: performance.now(),
+    };
   }
 
-  /** Rotates the camera by this frame's share of the snap. Call it before OrbitControls' own update. */
+  /** Stops a running snap where it is, e.g. when an orbit or a walk takes over the camera. */
+  public cancel(): void {
+    this.tween = null;
+  }
+
+  /** Places the camera at this frame's point of the snap. Call it before the host aims the camera. */
   public tick(): void {
     const { tween } = this;
     if (!tween) return;
 
-    const { from, to, applied, startTime } = tween;
+    const { from, to, distance, startTime } = tween;
     const { duration } = this.settings;
     const elapsedSeconds: number = (performance.now() - startTime) / 1000;
     const progress: number =
@@ -103,12 +127,7 @@ class AxisViewSnapper {
 
     const polar: number = THREE.MathUtils.lerp(from.polar, to.polar, eased);
     const azimuth: number = THREE.MathUtils.lerp(from.azimuth, to.azimuth, eased);
-
-    // ? OrbitControls only rotates by relative amounts, so each frame applies the step since the last one.
-    this.host.rotateUp(applied.polar - polar);
-    this.host.rotateLeft(applied.azimuth - azimuth);
-    applied.polar = polar;
-    applied.azimuth = azimuth;
+    this.placeCamera(polar, azimuth, distance);
 
     if (progress === 1) this.tween = null;
   }
@@ -119,6 +138,25 @@ class AxisViewSnapper {
     for (const { action } of AxisViewSnapper.CONFIG.views.values()) {
       this.keyBindings.off(action);
     }
+  }
+
+  /**
+   * Puts the camera at `polar`/`azimuth` around the target, `distance` away. Same angle convention
+   * as OrbitControls (`polar` from the camera's up axis, `azimuth` around it from +Z).
+   */
+  private placeCamera(polar: number, azimuth: number, distance: number): void {
+    const { offset, yUpToCameraUp } = this;
+    const { object, target } = this.host;
+    const { poleMargin } = AxisViewSnapper.CONFIG;
+
+    const safePolar: number = THREE.MathUtils.clamp(polar, poleMargin, Math.PI - poleMargin);
+    offset.setFromSphericalCoords(distance, safePolar, azimuth);
+
+    // ? The angles are measured around +Y, a camera with another `up` gets them turned onto it.
+    yUpToCameraUp.setFromUnitVectors(AxisViewSnapper.Y_UP, object.up);
+    offset.applyQuaternion(yUpToCameraUp);
+
+    object.position.copy(target).add(offset);
   }
 }
 

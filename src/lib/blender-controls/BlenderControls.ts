@@ -109,6 +109,9 @@ class BlenderControls extends OrbitControls {
   private viewGizmo: ViewGizmoHandle | null = null;
   private sideViewAxis: SideViewAxis | null = null;
   private readonly viewDirection = new THREE.Vector3();
+  // ? Set by an axis snap (gizmo click, numpad), cleared by orbiting or walking. The side view
+  // ? needs it, so orbiting close to an axis by hand doesn't trigger it.
+  private isOnSnappedView = false;
   // ? For measuring the frame time when `update()` gets no delta.
   private lastUpdateTime: number | null = null;
 
@@ -240,6 +243,7 @@ class BlenderControls extends OrbitControls {
 
   /** Host hook for `AxisViewSnapper`: Auto Perspective switches axis views to ortho. */
   public onAxisSnap(): void {
+    this.isOnSnappedView = true;
     if (!this.settings.autoPerspective) return;
 
     this.requestProjection(false);
@@ -247,6 +251,9 @@ class BlenderControls extends OrbitControls {
 
   /** Host hook for `MiddleDragNavigator`: Auto Perspective leaves ortho when orbiting out of an axis view. */
   public onOrbitStart(): void {
+    // ? The drag takes over the camera, a snap still turning would fight it.
+    this.axisViewSnapper.cancel();
+    this.isOnSnappedView = false;
     if (!this.settings.autoPerspective) return;
 
     const { x, y, z } = this.object.getWorldDirection(this.viewDirection);
@@ -261,6 +268,8 @@ class BlenderControls extends OrbitControls {
 
   /** Host hook for `WalkController`. */
   public onWalkStart(): void {
+    this.axisViewSnapper.cancel();
+    this.isOnSnappedView = false;
     this.emit("walkstart", {});
   }
 
@@ -357,7 +366,7 @@ class BlenderControls extends OrbitControls {
     return true;
   }
 
-  /** Snap tween first, its rotation is applied by OrbitControls' own update right after. */
+  /** Snap tween first: it places the camera, OrbitControls' own update then aims it. */
   private tickOrbit(deltaTime?: number | null): boolean {
     this.axisViewSnapper.tick();
     return super.update(deltaTime);
@@ -374,7 +383,7 @@ class BlenderControls extends OrbitControls {
 
   /** World axis the camera looks along in an ortho side view, `null` in any other view. */
   private getSideViewAxis(): SideViewAxis | null {
-    if (this.isPerspective) return null;
+    if (this.isPerspective || !this.isOnSnappedView) return null;
 
     const { x, z } = this.object.getWorldDirection(this.viewDirection);
     if (Math.abs(x) > AXIS_ALIGNED_THRESHOLD) return "x";
