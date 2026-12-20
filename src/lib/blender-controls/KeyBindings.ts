@@ -31,6 +31,13 @@ export type Bindings = Record<BlenderAction, string>;
 
 type ActionListener = () => void;
 
+/** True while typing in a field, where keys must type text instead of triggering actions. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+
+  return target.isContentEditable || target.matches("input, textarea, select");
+}
+
 /** True if `key` names an action, e.g. when reading bindings back from storage. */
 export function isBlenderAction(key: string): key is BlenderAction {
   return Object.hasOwn(DEFAULT_BINDINGS, key);
@@ -164,6 +171,8 @@ class KeyBindings {
       this.captureKeyDown(event);
       return;
     }
+
+    if (isEditableTarget(event.target)) return;
 
     const action: BlenderAction | undefined = this.comboToAction.get(
       KeyBindings.resolveCombo(event),
