@@ -87,7 +87,9 @@ class MiddleDragNavigator extends PointerLockFeature {
   ) {
     super();
 
-    this.domElement?.addEventListener("pointerdown", this.onPointerDown, {
+    // ? Typed by what both HTML and SVG elements share, TS can't pick an overload on the union itself.
+    const element: GlobalEventHandlers | null = this.domElement;
+    element?.addEventListener("pointerdown", this.onPointerDown, {
       signal: this.lifetimeSignal,
     });
   }

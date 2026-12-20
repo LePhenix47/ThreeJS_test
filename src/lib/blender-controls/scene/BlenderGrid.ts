@@ -32,7 +32,7 @@ class BlenderGrid extends THREE.Group {
 
   private static setGridColor(grid: THREE.GridHelper, hex: string): void {
     const { r, g, b } = new THREE.Color(hex);
-    const colorAttribute = grid.geometry.attributes.color as THREE.BufferAttribute;
+    const colorAttribute = grid.geometry.getAttribute("color") as THREE.BufferAttribute;
 
     for (let i = 0; i < colorAttribute.count; i++) {
       colorAttribute.setXYZ(i, r, g, b);

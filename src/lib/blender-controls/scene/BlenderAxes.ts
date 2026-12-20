@@ -133,7 +133,7 @@ class BlenderAxes extends THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderM
   public setAxisColor(axis: "x" | "y" | "z", hex: string): void {
     const vertexOffset: AxisVertexOffset = AxisVertexOffset[axis];
     const { r, g, b } = BlenderAxes.toDisplayColor(hex);
-    const colorAttribute = this.geometry.attributes.color as THREE.BufferAttribute;
+    const colorAttribute = this.geometry.getAttribute("color") as THREE.BufferAttribute;
 
     colorAttribute.setXYZ(vertexOffset, r, g, b);
     colorAttribute.setXYZ(vertexOffset + 1, r, g, b);

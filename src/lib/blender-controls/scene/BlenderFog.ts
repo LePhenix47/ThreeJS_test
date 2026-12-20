@@ -71,7 +71,7 @@ class BlenderFog extends THREE.Fog {
     material.onBeforeCompile = (params, renderer) => {
       previousOnBeforeCompile(params, renderer);
 
-      params.uniforms.uFogFalloffExponent = this.falloffExponent;
+      params.uniforms["uFogFalloffExponent"] = this.falloffExponent;
 
       params.fragmentShader = params.fragmentShader.replace(
         /* glsl */ `#include <common>`,

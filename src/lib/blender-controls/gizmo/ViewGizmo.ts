@@ -54,7 +54,7 @@ class ViewGizmo implements ViewGizmoHandle {
     `);
 
     for (const element of this.root.querySelectorAll<HTMLElement>("[data-axis-id]")) {
-      this.axisElements.set(element.dataset.axisId as GizmoAxisId, element);
+      this.axisElements.set(element.dataset["axisId"] as GizmoAxisId, element);
     }
 
     this.root.addEventListener("click", this.onClick, {
@@ -96,7 +96,7 @@ class ViewGizmo implements ViewGizmoHandle {
   private onClick = ({ target }: MouseEvent): void => {
     if (!(target instanceof Element)) return;
 
-    const axisId = target.closest<HTMLElement>("[data-axis-id]")?.dataset.axisId;
+    const axisId = target.closest<HTMLElement>("[data-axis-id]")?.dataset["axisId"];
     const gizmoAxis: GizmoAxis | undefined = GIZMO_AXES.find(({ id }) => id === axisId);
     if (!gizmoAxis) return;
 
