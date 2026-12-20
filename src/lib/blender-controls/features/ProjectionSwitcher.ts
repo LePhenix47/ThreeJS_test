@@ -61,6 +61,8 @@ class ProjectionSwitcher {
 
     next.position.copy(current.position);
     next.quaternion.copy(current.quaternion);
+    // ? Carries an upside-down orbit over, the next `lookAt` would level the view otherwise.
+    next.up.copy(current.up);
 
     if (next instanceof THREE.OrthographicCamera) this.fitOrthographic(distance);
     next.updateProjectionMatrix();

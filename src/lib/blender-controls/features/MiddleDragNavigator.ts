@@ -20,8 +20,7 @@ type MiddleDragHost = {
   rotateSpeed: number;
   zoomSpeed: number;
   enabled: boolean;
-  rotateLeft(angle: number): void;
-  rotateUp(angle: number): void;
+  orbit(left: number, up: number): void;
   pan(deltaX: number, deltaY: number): void;
   dollyIn(scale: number): void;
   dollyOut(scale: number): void;
@@ -210,8 +209,10 @@ class MiddleDragNavigator extends PointerLockFeature {
     const { rotateSpeed } = this.host;
     const fullTurn: number = THREE.MathUtils.degToRad(360);
 
-    this.host.rotateLeft((fullTurn * movementX * rotateSpeed) / clientHeight);
-    this.host.rotateUp((fullTurn * movementY * rotateSpeed) / clientHeight);
+    this.host.orbit(
+      (fullTurn * movementX * rotateSpeed) / clientHeight,
+      (fullTurn * movementY * rotateSpeed) / clientHeight,
+    );
   }
 
   /** Same scaling as OrbitControls' scroll wheel, fed the drag distance instead of a wheel notch. */

@@ -80,7 +80,7 @@ type BlenderControlsEventType = Extract<keyof BlenderControlsEventMap, string>;
 /**
  * `OrbitControls` with Blender's viewport navigation on top. Each feature is its own class
  * (`AxisViewSnapper`, `MiddleDragNavigator`, `WalkController`) and moves the camera through this
- * class' public API only (`rotateLeft`, `pan`, `target`, ...).
+ * class' public API only (`orbit`, `pan`, `target`, ...).
  *
  * `enabled` doubles as a lock: the running feature sets it to `false`, so the others can't start.
  */
@@ -109,6 +109,11 @@ class BlenderControls extends OrbitControls {
   private viewGizmo: ViewGizmoHandle | null = null;
   private sideViewAxis: SideViewAxis | null = null;
   private readonly viewDirection = new THREE.Vector3();
+  // ? The camera's `up` at creation. Orbiting over the top turns `object.up` with the camera, this stays.
+  private readonly worldUp: THREE.Vector3;
+  // ? -1 when a drag starts upside down: horizontal drags turn the other way, so they still follow
+  // ? the mouse on screen. Kept for the whole drag, like Blender, so going over the top mid-drag doesn't flip it.
+  private orbitYawSign = 1;
   // ? Set by an axis snap (gizmo click, numpad), cleared by orbiting or walking. The side view
   // ? needs it, so orbiting close to an axis by hand doesn't trigger it.
   private isOnSnappedView = false;
@@ -137,6 +142,7 @@ class BlenderControls extends OrbitControls {
     options: BlenderControlsOptions = {},
   ) {
     super(object, domElement);
+    this.worldUp = object.up.clone();
 
     const { defaults } = BlenderControls.CONFIG;
     const {
@@ -241,8 +247,35 @@ class BlenderControls extends OrbitControls {
     this.keyBindings.captureNextCombo(onCaptured);
   }
 
+  /**
+   * Blender's turntable orbit, `left`/`up` in radians like OrbitControls' `rotateLeft`/`rotateUp`.
+   * Unlike those, nothing stops at the poles: it turns around the world's up axis and the camera's
+   * own right axis, so going over the top leaves the view upside down, like Blender.
+   */
+  public orbit(left: number, up: number): void {
+    const { object, target } = this;
+
+    const right: THREE.Vector3 = new THREE.Vector3(1, 0, 0).applyQuaternion(
+      object.quaternion,
+    );
+    const rotation: THREE.Quaternion = new THREE.Quaternion()
+      .setFromAxisAngle(this.worldUp, -left * this.orbitYawSign)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(right, -up));
+
+    // ? Same rotation for the position around the target and for the camera itself.
+    const offset: THREE.Vector3 = object.position.clone().sub(target).applyQuaternion(rotation);
+    object.position.copy(target).add(offset);
+    object.quaternion.premultiply(rotation);
+
+    // ? OrbitControls aims the camera with `lookAt`, which levels it to `up`: `up` follows the camera instead.
+    object.up.set(0, 1, 0).applyQuaternion(object.quaternion);
+    this.update();
+  }
+
   /** Host hook for `AxisViewSnapper`: Auto Perspective switches axis views to ortho. */
   public onAxisSnap(): void {
+    // ? Axis views are level, the snap measures its angles around the world's up.
+    this.object.up.copy(this.worldUp);
     this.isOnSnappedView = true;
     if (!this.settings.autoPerspective) return;
 
@@ -254,6 +287,7 @@ class BlenderControls extends OrbitControls {
     // ? The drag takes over the camera, a snap still turning would fight it.
     this.axisViewSnapper.cancel();
     this.isOnSnappedView = false;
+    this.orbitYawSign = this.object.up.dot(this.worldUp) < 0 ? -1 : 1;
     if (!this.settings.autoPerspective) return;
 
     const { x, y, z } = this.object.getWorldDirection(this.viewDirection);

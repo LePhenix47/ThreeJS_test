@@ -28,17 +28,20 @@ class WalkController extends PointerLockFeature {
   public static readonly CONFIG = {
     // ? Blender also steps the speed by 1.1 per press.
     defaults: { speed: 4, speedStep: 1.1, lookSensitivity: 0.0025 } satisfies WalkSettings,
-    // ? Just short of straight up/down, where yaw and pitch stop being distinguishable.
-    maxPitch: THREE.MathUtils.degToRad(90) - 0.01,
+    // ? Blender's walk limits (WALK_TOP_LIMIT/WALK_BOTTOM_LIMIT): how far the view can tilt up/down.
+    topLimit: THREE.MathUtils.degToRad(85),
+    bottomLimit: THREE.MathUtils.degToRad(-80),
   } as const;
+
+  private static readonly WORLD_UP = new THREE.Vector3(0, 1, 0);
+  private static readonly LOCAL_RIGHT = new THREE.Vector3(1, 0, 0);
 
   private active = false;
   private isLockPending = false;
-  private yaw = 0;
-  private pitch = 0;
 
   // ? Saved on entry, to restore on cancel and to place the orbit target on confirm.
   private readonly preWalkPosition = new THREE.Vector3();
+  private readonly preWalkQuaternion = new THREE.Quaternion();
   private preWalkDistance = 0;
   // ? Esc, focus loss and the toggle key don't click, they keep the position like a left click.
   private keepWalkedPosition = true;
@@ -102,20 +105,32 @@ class WalkController extends PointerLockFeature {
     this.settings.speed /= this.settings.speedStep;
   };
 
+  /**
+   * Blender's walk mouselook: left/right turns around the world's up, up/down around the camera's
+   * own right axis. Nothing levels the view, so an upside-down camera stays upside down.
+   */
   private onPointerMove = ({ movementX, movementY }: PointerEvent): void => {
-    const { maxPitch } = WalkController.CONFIG;
+    const { topLimit, bottomLimit } = WalkController.CONFIG;
+    const { WORLD_UP, LOCAL_RIGHT } = WalkController;
     const { lookSensitivity } = this.settings;
+    const { quaternion } = this.camera;
 
-    this.yaw -= movementX * lookSensitivity;
-    this.pitch = THREE.MathUtils.clamp(
-      this.pitch - movementY * lookSensitivity,
-      -maxPitch,
-      maxPitch,
+    // ? Upside down, turning the other way keeps the view following the mouse on screen.
+    const cameraUp: THREE.Vector3 = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion);
+    const yawSign: number = cameraUp.dot(WORLD_UP) < 0 ? 1 : -1;
+    quaternion.premultiply(
+      new THREE.Quaternion().setFromAxisAngle(WORLD_UP, yawSign * movementX * lookSensitivity),
     );
 
-    this.camera.quaternion.setFromEuler(
-      new THREE.Euler(this.pitch, this.yaw, 0, "YXZ"),
-    );
+    // ? Like Blender, the limit only blocks tilting further past it, it never pulls the view back.
+    const pitch: number = -movementY * lookSensitivity;
+    const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion);
+    const elevation: number = Math.asin(THREE.MathUtils.clamp(forward.dot(WORLD_UP), -1, 1));
+    const isPastLimit: boolean =
+      (elevation > topLimit && pitch > 0) || (elevation < bottomLimit && pitch < 0);
+    if (isPastLimit) return;
+
+    quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(LOCAL_RIGHT, pitch));
   };
 
   /** Left click confirms, right click cancels, middle click does nothing (Blender's convention). */
@@ -137,22 +152,16 @@ class WalkController extends PointerLockFeature {
     if (this.active) this.exitWalk();
   }
 
-  /** Saves where the camera is, reads its yaw/pitch, then starts listening to the mouse. */
+  /** Saves where the camera is and how it's turned, then starts listening to the mouse. */
   private enterWalk(): void {
     this.active = true;
     // ? Also stops OrbitControls' own pointerdown, which calls `setPointerCapture` and throws while locked.
     this.host.enabled = false;
 
     this.preWalkPosition.copy(this.camera.position);
+    this.preWalkQuaternion.copy(this.camera.quaternion);
     this.preWalkDistance = this.host.getDistance();
     this.keepWalkedPosition = true;
-
-    const { x, y } = new THREE.Euler().setFromQuaternion(
-      this.camera.quaternion,
-      "YXZ",
-    );
-    this.pitch = x;
-    this.yaw = y;
 
     this.walkAbortController = new AbortController();
     const { signal } = this.walkAbortController;
@@ -170,8 +179,9 @@ class WalkController extends PointerLockFeature {
     this.walkAbortController = null;
 
     if (!this.keepWalkedPosition) {
-      // ? The orbit target never moved, so `update()` rebuilds the old orientation from the old position.
       this.camera.position.copy(this.preWalkPosition);
+      this.camera.quaternion.copy(this.preWalkQuaternion);
+      this.matchUpToCamera();
       this.host.update();
       this.host.onWalkEnd(false);
       return;
@@ -184,14 +194,21 @@ class WalkController extends PointerLockFeature {
     this.host.target
       .copy(this.camera.position)
       .addScaledVector(forward, this.preWalkDistance);
+    this.matchUpToCamera();
     this.host.update();
     this.host.onWalkEnd(true);
   }
 
+  /** OrbitControls aims the camera with `lookAt`, which levels it to `up`: `up` follows the camera so the walk's roll stays. */
+  private matchUpToCamera(): void {
+    this.camera.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+  }
+
   /** Moves the camera with the held movement keys, call it every frame while `isActive`. */
   public tick(deltaSeconds: number): void {
-    const { yaw, pitch, keyBindings } = this;
+    const { keyBindings } = this;
     const { speed } = this.settings;
+    const { quaternion } = this.camera;
 
     const isMovingForward: boolean = keyBindings.isHeld(
       "moveForward",
@@ -201,12 +218,11 @@ class WalkController extends PointerLockFeature {
     const isMovingLeft: boolean = keyBindings.isHeld("moveLeft");
 
     // ? Forward follows the pitch too (looking up and walking forward climbs), strafing stays level.
-    const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyEuler(
-      new THREE.Euler(pitch, yaw, 0, "YXZ"),
-    );
-    const right: THREE.Vector3 = new THREE.Vector3(1, 0, 0).applyEuler(
-      new THREE.Euler(0, yaw, 0, "YXZ"),
-    );
+    const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion);
+    const right: THREE.Vector3 = new THREE.Vector3(1, 0, 0)
+      .applyQuaternion(quaternion)
+      .projectOnPlane(WalkController.WORLD_UP)
+      .normalize();
 
     const moveDirection = new THREE.Vector3();
     if (isMovingForward) moveDirection.add(forward);
