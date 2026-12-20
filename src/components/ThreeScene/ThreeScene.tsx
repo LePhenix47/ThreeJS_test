@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as THREE from "three";
 
@@ -8,19 +8,22 @@ import "@lib/blender-controls/blender-controls.css";
 import "./ThreeScene.scss";
 import Experience from "@modules/webgl/Experience/Experience";
 
+import ControlsPanel from "@components/ControlsPanel/ControlsPanel";
 import Cursor from "@components/Cursor/Cursor";
 import type { CursorHandle } from "@components/Cursor/Cursor";
 import ViewGizmo from "@components/ViewGizmo/ViewGizmo";
 import type { ViewGizmoHandle } from "@components/ViewGizmo/ViewGizmo";
 import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
-import type { AxisViewName } from "@lib/blender-controls";
+import type { AxisViewName, BlenderControls } from "@lib/blender-controls";
 
 type ThreeSceneProps = {
   className?: string;
 };
 
 function ThreeScene({ className = "" }: ThreeSceneProps) {
+  // ? State, not only the ref, so the panel renders once the controls exist.
+  const [controls, setControls] = useState<BlenderControls | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cursorHandleRef = useRef<CursorHandle>(null);
   const viewGizmoHandleRef = useRef<ViewGizmoHandle>(null);
@@ -70,6 +73,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
 
     experienceRef.current = experience;
     const { controls } = experience.camera;
+    setControls(controls);
 
     const cursorHandle = cursorHandleRef.current;
     if (cursorHandle) {
@@ -84,6 +88,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
     return () => {
       experience.destroy();
       experienceRef.current = null;
+      setControls(null);
     };
   }, []);
 
@@ -102,6 +107,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
       <Cursor ref={cursorHandleRef} />
       <ViewGizmo ref={viewGizmoHandleRef} onSelect={handleViewSelect} />
+      {controls && <ControlsPanel controls={controls} />}
     </>
   );
 }

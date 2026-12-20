@@ -1,0 +1,189 @@
+import { ChangeEvent, JSX, useEffect, useState } from "react";
+
+import type {
+  BlenderAction,
+  BlenderControls,
+  BlenderControlsSettings,
+} from "@lib/blender-controls";
+
+import "./ControlsPanel.scss";
+
+type NumericGroup = "snap" | "walk" | "drag";
+
+// ? One entry per numeric setting, typed so `key` can only be a field of its own `group`.
+type NumberField = {
+  [Group in NumericGroup]: {
+    group: Group;
+    key: keyof BlenderControlsSettings[Group];
+    label: string;
+    step: number;
+  };
+}[NumericGroup];
+
+type ControlsPanelProps = {
+  controls: BlenderControls;
+};
+
+const NUMBER_FIELDS: readonly NumberField[] = [
+  { group: "snap", key: "duration", label: "Snap duration (s)", step: 0.05 },
+  { group: "walk", key: "speed", label: "Walk speed", step: 0.5 },
+  { group: "walk", key: "speedStep", label: "Walk speed step", step: 0.05 },
+  {
+    group: "walk",
+    key: "lookSensitivity",
+    label: "Look sensitivity",
+    step: 0.0005,
+  },
+  { group: "drag", key: "zoomSensitivity", label: "Zoom drag", step: 0.01 },
+  { group: "drag", key: "dollySensitivity", label: "Dolly drag", step: 0.0005 },
+];
+
+/**
+ * Test panel for the lib: edits `controls.settings` and the key bindings live. Nothing is saved,
+ * a reload brings back the defaults.
+ */
+function ControlsPanel({ controls }: ControlsPanelProps): JSX.Element {
+  // ? The controls own the values, this only re-renders after they change.
+  const [, setRevision] = useState<number>(0);
+  const [capturingAction, setCapturingAction] = useState<BlenderAction | null>(
+    null,
+  );
+
+  // ? Numpad +/- change the walk speed during a walk, so re-read it once the walk ends.
+  useEffect(() => {
+    function handleWalkEnd(): void {
+      setRevision((revision) => revision + 1);
+    }
+
+    controls.addEventListener("walkend", handleWalkEnd);
+    return () => {
+      controls.removeEventListener("walkend", handleWalkEnd);
+    };
+  }, [controls]);
+
+  const { settings } = controls;
+  const bindings = controls.getBindings();
+  const actions = Object.keys(bindings) as BlenderAction[];
+
+  function rerender(): void {
+    setRevision((revision) => revision + 1);
+  }
+
+  function handleNumberChange(
+    { group, key }: NumberField,
+    { currentTarget }: ChangeEvent<HTMLInputElement>,
+  ): void {
+    const { valueAsNumber } = currentTarget;
+    if (Number.isNaN(valueAsNumber)) return;
+
+    // ? Every field of these groups is a number, `NumberField` already ties `key` to `group`.
+    (settings[group] as Record<string, number>)[key] = valueAsNumber;
+    rerender();
+  }
+
+  function handleAutoPerspectiveChange({
+    currentTarget,
+  }: ChangeEvent<HTMLInputElement>): void {
+    settings.autoPerspective = currentTarget.checked;
+    rerender();
+  }
+
+  function handleRebind(action: BlenderAction): void {
+    setCapturingAction(action);
+    controls.captureNextCombo((combo) => {
+      controls.setBinding(action, combo);
+      setCapturingAction(null);
+    });
+  }
+
+  function handleUnbind(action: BlenderAction): void {
+    controls.setBinding(action, "");
+    rerender();
+  }
+
+  function readNumber({ group, key }: NumberField): number {
+    return (settings[group] as Record<string, number>)[key];
+  }
+
+  return (
+    <details className="controls-panel">
+      <summary className="controls-panel__title">Blender controls</summary>
+
+      <section className="controls-panel__section">
+        <h3 className="controls-panel__heading">Settings</h3>
+
+        <ul>
+          {NUMBER_FIELDS.map((field, i) => {
+            const { group, key, label, step } = field;
+
+            const labelKeyId = `${group}.${key}`;
+            return (
+              <li key={labelKeyId} className="controls-panel__row">
+                <label htmlFor={labelKeyId}>
+                  <span className="controls-panel__label">{label}</span>
+                </label>
+
+                <input
+                  id={labelKeyId}
+                  className="controls-panel__input"
+                  type="number"
+                  min={0}
+                  step={step}
+                  value={readNumber(field)}
+                  onChange={(event) => handleNumberChange(field, event)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+
+        <label className="controls-panel__row">
+          <span className="controls-panel__label">Auto perspective</span>
+          <input
+            type="checkbox"
+            checked={settings.autoPerspective}
+            onChange={handleAutoPerspectiveChange}
+          />
+        </label>
+      </section>
+
+      <section className="controls-panel__section">
+        <h3 className="controls-panel__heading">Key bindings</h3>
+
+        <ul>
+          {actions.map((action, i) => {
+            const isCapturing: boolean = capturingAction === action;
+
+            const bindingActionKey: string = bindings[action] || "(unbound)";
+            const comboLabel: string = isCapturing
+              ? "Press a key..."
+              : bindingActionKey;
+
+            return (
+              <li key={action} className="controls-panel__row">
+                <span className="controls-panel__label">{action}</span>
+                <button
+                  type="button"
+                  className={`controls-panel__combo ${isCapturing ? "controls-panel__combo--capturing" : ""}`}
+                  onClick={() => handleRebind(action)}
+                >
+                  {comboLabel}
+                </button>
+                <button
+                  type="button"
+                  className="controls-panel__unbind"
+                  aria-label={`Unbind ${action}`}
+                  onClick={() => handleUnbind(action)}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </details>
+  );
+}
+
+export default ControlsPanel;
