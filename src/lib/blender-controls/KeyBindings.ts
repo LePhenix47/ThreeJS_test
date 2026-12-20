@@ -31,6 +31,11 @@ export type Bindings = Record<BlenderAction, string>;
 
 type ActionListener = () => void;
 
+/** True if `key` names an action, e.g. when reading bindings back from storage. */
+export function isBlenderAction(key: string): key is BlenderAction {
+  return Object.hasOwn(DEFAULT_BINDINGS, key);
+}
+
 /** `event.code`s of the modifier keys themselves, which only ever prefix a combo. */
 const MODIFIER_CODES = new Set<string>([
   "ControlLeft",
@@ -48,7 +53,8 @@ class KeyBindings {
   private comboToAction = new Map<string, BlenderAction>();
 
   private readonly listeners = new Map<BlenderAction, ActionListener>();
-  private readonly heldActions = new Set<BlenderAction>();
+  // ? Held action → `event.code` that pressed it, so its keyup releases it even if modifiers changed meanwhile.
+  private readonly heldActions = new Map<BlenderAction, string>();
   private readonly abortController = new AbortController();
 
   // ? Set by `captureNextCombo`: the next combo pressed goes here instead of triggering an action.
@@ -78,12 +84,14 @@ class KeyBindings {
   }
 
   constructor(bindings: Partial<Bindings> = {}) {
-    this.bindings = { ...DEFAULT_BINDINGS, ...bindings };
-    this.rebuildComboMap();
+    this.bindings = { ...DEFAULT_BINDINGS };
+    this.setBindings(bindings);
 
     const { signal } = this.abortController;
     window.addEventListener("keydown", this.onKeyDown, { signal });
     window.addEventListener("keyup", this.onKeyUp, { signal });
+    // ? Keys released while the page is unfocused never send a keyup.
+    window.addEventListener("blur", this.onBlur, { signal });
   }
 
   /** Fires `listener` each time `action`'s combo goes from released to pressed. One listener per action. */
@@ -111,9 +119,20 @@ class KeyBindings {
     return { ...this.bindings };
   }
 
-  /** Replaces several bindings as given, without resolving conflicts. Meant for restoring saved bindings. */
+  /**
+   * Replaces several bindings, e.g. restored from storage. Unknown actions and non-string combos
+   * are skipped, and a combo already used by another action unbinds that action like `setBinding`.
+   */
   public setBindings(bindings: Partial<Bindings>): void {
-    this.bindings = { ...this.bindings, ...bindings };
+    for (const [action, combo] of Object.entries(bindings)) {
+      if (!isBlenderAction(action) || typeof combo !== "string") {
+        console.warn(`KeyBindings: ignored invalid binding "${action}".`);
+        continue;
+      }
+
+      this.assignCombo(action, combo);
+    }
+
     this.rebuildComboMap();
   }
 
@@ -122,16 +141,10 @@ class KeyBindings {
    * never share a key, and that action is returned so the caller can update its own UI.
    */
   public setBinding(action: BlenderAction, combo: string): BlenderAction | null {
-    const actions = Object.keys(this.bindings) as BlenderAction[];
-    const conflictingAction: BlenderAction | undefined = actions.find(
-      (other) => other !== action && combo !== "" && this.bindings[other] === combo,
-    );
-
-    if (conflictingAction) this.bindings[conflictingAction] = "";
-    this.bindings[action] = combo;
+    const conflictingAction: BlenderAction | null = this.assignCombo(action, combo);
     this.rebuildComboMap();
 
-    return conflictingAction ?? null;
+    return conflictingAction;
   }
 
   /** Hands the next combo the user presses to `onCaptured` instead of triggering its action, for rebind UIs. */
@@ -161,7 +174,7 @@ class KeyBindings {
     // ? OS key repeat would fire one-shot actions (toggle projection...) over and over.
     if (this.heldActions.has(action)) return;
 
-    this.heldActions.add(action);
+    this.heldActions.set(action, event.code);
     this.listeners.get(action)?.();
   };
 
@@ -172,12 +185,16 @@ class KeyBindings {
       return;
     }
 
-    const action: BlenderAction | undefined = this.comboToAction.get(
-      KeyBindings.resolveCombo(event),
-    );
-    if (!action) return;
+    // ? By code, not combo: hold W, press Shift, release W gives "Shift+KeyW", which must still release W.
+    const { code } = event;
+    for (const [action, heldCode] of this.heldActions) {
+      if (heldCode === code) this.heldActions.delete(action);
+    }
+  };
 
-    this.heldActions.delete(action);
+  private onBlur = (): void => {
+    this.heldActions.clear();
+    this.pendingModifierCombo = null;
   };
 
   /** Captures the pressed combo, or holds a lone modifier back until release. */
@@ -197,6 +214,20 @@ class KeyBindings {
     this.pendingModifierCombo = null;
 
     onComboCaptured?.(combo);
+  }
+
+  /** Binds `combo` to `action`, unbinding and returning the action that had it. Call `rebuildComboMap` after. */
+  private assignCombo(action: BlenderAction, combo: string): BlenderAction | null {
+    const { bindings } = this;
+    const actions = Object.keys(bindings) as BlenderAction[];
+    const conflictingAction: BlenderAction | undefined = actions.find(
+      (other) => other !== action && combo !== "" && bindings[other] === combo,
+    );
+
+    if (conflictingAction) bindings[conflictingAction] = "";
+    bindings[action] = combo;
+
+    return conflictingAction ?? null;
   }
 
   /** Rebuilds the combo → action lookup, skipping unbound actions. */

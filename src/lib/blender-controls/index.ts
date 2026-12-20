@@ -7,7 +7,7 @@ export type {
 export type { SnapSettings } from "./features/AxisViewSnapper";
 export type { DragSettings } from "./features/MiddleDragNavigator";
 
-export { DEFAULT_BINDINGS } from "./KeyBindings";
+export { DEFAULT_BINDINGS, isBlenderAction } from "./KeyBindings";
 export type { BlenderAction, Bindings } from "./KeyBindings";
 
 export type { WalkSettings } from "./features/WalkController";
