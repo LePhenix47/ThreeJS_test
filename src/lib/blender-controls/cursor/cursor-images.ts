@@ -10,12 +10,31 @@ export type CursorImage = {
   readonly modifier: "pixelated" | "vector";
 };
 
+/** A custom cursor image: one URL for every OS, or one per OS (OSes left out keep the built-in image). */
+export type CursorImageSource = string | Partial<Record<Platform, string>>;
+
 /** The real OS cursor of each platform, so the virtual cursor reads as native instead of a demo. */
 export const CURSOR_IMAGES: Readonly<Record<Platform, CursorImage>> = {
   windows: { src: cursorWindows, modifier: "pixelated" },
   mac: { src: cursorMac, modifier: "vector" },
   ubuntu: { src: cursorUbuntu, modifier: "vector" },
 };
+
+/**
+ * Picks the image to show on this OS: the custom one if `custom` has one for it, else the built-in.
+ * Custom images get no `modifier`, so they show at their natural size.
+ */
+export function resolveCursorImage(custom?: CursorImageSource): {
+  src: string;
+  modifier: CursorImage["modifier"] | null;
+} {
+  const platform: Platform = detectPlatform();
+  const customSrc: string | undefined =
+    typeof custom === "string" ? custom : custom?.[platform];
+  if (customSrc) return { src: customSrc, modifier: null };
+
+  return CURSOR_IMAGES[platform];
+}
 
 /**
  * Resolves the OS the browser is running on. `navigator.platform` is deprecated and

@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { OrbitControlsEventMap } from "three/examples/jsm/controls/OrbitControls.js";
 
+import type { CursorImageSource } from "./cursor/cursor-images";
 import CursorSwitch from "./cursor/CursorSwitch";
+import type { VirtualCursorOption } from "./cursor/CursorSwitch";
 import AxisViewSnapper from "./features/AxisViewSnapper";
 import MiddleDragNavigator from "./features/MiddleDragNavigator";
 import type { SnapSettings } from "./features/AxisViewSnapper";
@@ -37,9 +39,10 @@ export type BlenderControlsOptions = Partial<{
   autoPerspective: boolean;
   /**
    * Built-in DOM cursor shown during pointer-locked drags, unless `attachCursor` gave another one.
-   * `true` picks the OS-looking image, `{ src }` uses your own, `false` shows none.
+   * `true` picks the OS-looking image, `false` shows none, `{ src }` uses your own: one URL for
+   * every OS, or one per OS like `{ src: { windows: url, mac: url } }`.
    */
-  virtualCursor: boolean | { src: string };
+  virtualCursor: VirtualCursorOption;
 }>;
 
 export type BlenderControlsEventMap = OrbitControlsEventMap & {
@@ -134,6 +137,14 @@ class BlenderControls extends OrbitControls {
   /** Shows `handle` during pointer-locked drags instead of the built-in cursor, e.g. a React component. */
   public attachCursor(handle: VirtualCursorHandle): void {
     this.cursorSwitch.attach(handle);
+  }
+
+  /**
+   * Swaps the built-in cursor's image, same values as the `virtualCursor` option's `src`.
+   * `undefined` goes back to the OS-looking one. Attached cursors (`attachCursor`) pick their own image.
+   */
+  public setCursorImage(image?: CursorImageSource): void {
+    this.cursorSwitch.setBuiltInImage(image);
   }
 
   /** Hands `handle` the camera's orientation every frame, `null` to stop. */

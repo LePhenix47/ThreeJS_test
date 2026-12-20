@@ -12,8 +12,17 @@ export type { BlenderAction, Bindings } from "./KeyBindings";
 
 export type { WalkSettings } from "./features/WalkController";
 
-export { CURSOR_IMAGES, detectPlatform } from "./cursor/cursor-images";
-export type { CursorImage, Platform } from "./cursor/cursor-images";
+export {
+  CURSOR_IMAGES,
+  detectPlatform,
+  resolveCursorImage,
+} from "./cursor/cursor-images";
+export type {
+  CursorImage,
+  CursorImageSource,
+  Platform,
+} from "./cursor/cursor-images";
+export type { VirtualCursorOption } from "./cursor/CursorSwitch";
 
 export { default as ViewGizmo } from "./gizmo/ViewGizmo";
 export type { ViewGizmoOptions } from "./gizmo/ViewGizmo";

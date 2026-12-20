@@ -1,26 +1,33 @@
 import type { VirtualCursorHandle } from "../types";
 import { htmlToElement } from "../utils";
-import { CURSOR_IMAGES, detectPlatform } from "./cursor-images";
+import { resolveCursorImage } from "./cursor-images";
+import type { CursorImageSource } from "./cursor-images";
 
 /**
  * Built-in virtual cursor: one fixed `<img>` on `document.body`, styled by `blender-controls.css`.
- * Shows the OS-looking cursor by default, or the image at `src`.
+ * Shows the OS-looking cursor by default, or a custom image, see `setImage`.
  */
 class DomVirtualCursor implements VirtualCursorHandle {
   private readonly element: HTMLImageElement;
 
-  constructor(src?: string) {
-    const { src: platformSrc, modifier } = CURSOR_IMAGES[detectPlatform()];
-    // ? A custom image keeps its natural size, the built-in ones get their platform sizing.
-    const modifierClass: string = src ? "" : `bc-cursor--${modifier}`;
-
+  constructor(image?: CursorImageSource) {
     this.element = htmlToElement<HTMLImageElement>(
-      /* html */ `<img class="bc-cursor ${modifierClass}" alt="" hidden>`,
+      /* html */ `<img class="bc-cursor" alt="" hidden>`,
     );
-    // ? Set as a property, not in the template, so a custom URL is never parsed as HTML.
-    this.element.src = src ?? platformSrc;
+    this.setImage(image);
 
     document.body.append(this.element);
+  }
+
+  /** Swaps the image, `undefined` goes back to the OS-looking one. */
+  public setImage(image?: CursorImageSource): void {
+    const { src, modifier } = resolveCursorImage(image);
+    const { element } = this;
+
+    // ? Set as a property, not in the template, so a custom URL is never parsed as HTML.
+    element.src = src;
+    // ? Built-in images get their platform sizing, custom ones keep their natural size.
+    element.className = modifier ? `bc-cursor bc-cursor--${modifier}` : "bc-cursor";
   }
 
   public show(x: number, y: number): void {

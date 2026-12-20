@@ -1,5 +1,9 @@
 import type { VirtualCursorHandle } from "../types";
+import type { CursorImageSource } from "./cursor-images";
 import DomVirtualCursor from "./DomVirtualCursor";
+
+/** `true` for the OS-looking cursor, `{ src }` for a custom image, `false` for no built-in cursor. */
+export type VirtualCursorOption = boolean | { src: CursorImageSource };
 
 /**
  * Routes the drag's cursor calls to one cursor: an attached one (e.g. a React component) if any, else the
@@ -8,15 +12,26 @@ import DomVirtualCursor from "./DomVirtualCursor";
 class CursorSwitch {
   private attachedHandle: VirtualCursorHandle | null = null;
   private builtIn: DomVirtualCursor | null = null;
+  private readonly isBuiltInEnabled: boolean;
+  // ? Kept so the built-in, created lazily, starts with the latest image.
+  private builtInImage: CursorImageSource | undefined;
 
-  // ? `{ src }` swaps the built-in image, `false` turns the built-in off.
-  constructor(private readonly builtInOption: boolean | { src: string }) {}
+  constructor(option: VirtualCursorOption) {
+    this.isBuiltInEnabled = option !== false;
+    this.builtInImage = typeof option === "object" ? option.src : undefined;
+  }
 
   /** Uses `handle` instead of the built-in cursor from now on. */
   public attach(handle: VirtualCursorHandle): void {
     this.builtIn?.destroy();
     this.builtIn = null;
     this.attachedHandle = handle;
+  }
+
+  /** Swaps the built-in cursor's image, `undefined` goes back to the OS-looking one. */
+  public setBuiltInImage(image?: CursorImageSource): void {
+    this.builtInImage = image;
+    this.builtIn?.setImage(image);
   }
 
   public show(x: number, y: number): void {
@@ -39,12 +54,9 @@ class CursorSwitch {
 
   private getTarget(): VirtualCursorHandle | null {
     if (this.attachedHandle) return this.attachedHandle;
-    const { builtInOption } = this;
-    if (!builtInOption) return null;
+    if (!this.isBuiltInEnabled) return null;
 
-    this.builtIn ??= new DomVirtualCursor(
-      builtInOption === true ? undefined : builtInOption.src,
-    );
+    this.builtIn ??= new DomVirtualCursor(this.builtInImage);
     return this.builtIn;
   }
 }

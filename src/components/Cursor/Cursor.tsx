@@ -1,23 +1,22 @@
 import { JSX, useImperativeHandle, useRef } from "react";
 
-import { CURSOR_IMAGES, detectPlatform } from "@lib/blender-controls";
-import type { CursorImage, VirtualCursorHandle } from "@lib/blender-controls";
+import { resolveCursorImage } from "@lib/blender-controls";
+import type { CursorImageSource, VirtualCursorHandle } from "@lib/blender-controls";
 
 export type CursorHandle = VirtualCursorHandle;
 
 type CursorProps = {
   ref?: React.Ref<CursorHandle>;
+  /** Custom image: one URL for every OS, or one per OS. Leave it out for the OS-looking cursor. */
+  src?: CursorImageSource;
 };
-
-// * Same for the whole session, so there's no need to redetect it per instance.
-const { src, modifier }: CursorImage = CURSOR_IMAGES[detectPlatform()];
 
 /**
  * React twin of the lib's built-in virtual cursor: stands in for the OS cursor that Pointer Lock
  * hides, so the wrap-around drag has something visible. Same image and `bc-cursor` classes, styled
  * by `blender-controls.css`.
  */
-function Cursor({ ref }: CursorProps): JSX.Element {
+function Cursor({ ref, src: customSrc }: CursorProps): JSX.Element {
   const elementRef = useRef<HTMLImageElement>(null);
 
   useImperativeHandle(ref, () => ({
@@ -42,10 +41,13 @@ function Cursor({ ref }: CursorProps): JSX.Element {
     },
   }));
 
+  const { src, modifier } = resolveCursorImage(customSrc);
+  const modifierClass: string = modifier ? `bc-cursor--${modifier}` : "";
+
   return (
     <img
       ref={elementRef}
-      className={`bc-cursor bc-cursor--${modifier}`}
+      className={`bc-cursor ${modifierClass}`}
       src={src}
       alt=""
       hidden
