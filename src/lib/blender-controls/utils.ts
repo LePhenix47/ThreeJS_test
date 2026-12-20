@@ -37,12 +37,26 @@ export function wrapValue(value: number, max: number): number {
   return ((value % max) + max) % max;
 }
 
+type SanitizingElement = Element & { setHTML(html: string): void };
+
+/** True where the browser has the Sanitizer API's `setHTML()` (not Safari yet). */
+function canSanitize(element: Element): element is SanitizingElement {
+  return "setHTML" in element;
+}
+
 /** Builds an element from an HTML template literal, e.g. `htmlToElement<HTMLDivElement>(`<div class="a"></div>`)`. */
 export function htmlToElement<T extends Element>(html: string): T {
   // ? A <template>'s content is inert: nothing loads or runs while parsing, and parsed <script>s never run.
-  // * Inline handlers (`onerror=...`) still fire once the element is in the page, so never pass user text.
   const template: HTMLTemplateElement = document.createElement("template");
-  template.innerHTML = html.trim();
+  const trimmedHtml: string = html.trim();
+
+  // ? Safeguard only: `setHTML()` also strips inline handlers (`onerror=...`) and `javascript:` URLs.
+  // * Without it (Safari), inline handlers still fire once the element is in the page, so never pass user text.
+  if (canSanitize(template)) {
+    template.setHTML(trimmedHtml);
+  } else {
+    template.innerHTML = trimmedHtml;
+  }
 
   return template.content.firstElementChild as T;
 }
