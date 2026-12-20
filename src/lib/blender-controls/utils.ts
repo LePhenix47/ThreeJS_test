@@ -39,11 +39,12 @@ export function wrapValue(value: number, max: number): number {
 
 /** Builds an element from an HTML template literal, e.g. `htmlToElement<HTMLDivElement>(`<div class="a"></div>`)`. */
 export function htmlToElement<T extends Element>(html: string): T {
-  const fragment: DocumentFragment = document
-    .createRange()
-    .createContextualFragment(html.trim());
+  // ? A <template>'s content is inert: nothing loads or runs while parsing, and parsed <script>s never run.
+  // * Inline handlers (`onerror=...`) still fire once the element is in the page, so never pass user text.
+  const template: HTMLTemplateElement = document.createElement("template");
+  template.innerHTML = html.trim();
 
-  return fragment.firstElementChild as T;
+  return template.content.firstElementChild as T;
 }
 
 /** Fast start, soft landing. Same curve as GSAP's `power2.out`. */
