@@ -22,6 +22,8 @@ const ACTIONS = [
   { id: "MoveBack", defaultCombo: "KeyS" },
   { id: "MoveLeft", defaultCombo: "KeyA" },
   { id: "MoveRight", defaultCombo: "KeyD" },
+  { id: "WalkSpeedUp", defaultCombo: "NumpadAdd" },
+  { id: "WalkSpeedDown", defaultCombo: "NumpadSubtract" },
   // ? Modifier-only combos, held while middle-dragging to pick the drag mode (plain drag orbits).
   // ? Read through `resolveModifierAction`, never dispatched on keydown.
   { id: "PanDrag", defaultCombo: "Shift" },

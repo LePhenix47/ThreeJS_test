@@ -18,7 +18,9 @@ type WalkHost = {
  */
 class WalkController extends PointerLockFeature {
   public static readonly CONFIG = {
-    walkSpeed: 4, // ? Units per second
+    defaultWalkSpeed: 4, // ? Units per second
+    // ? Each Numpad +/- press multiplies/divides the speed by this, same as Blender.
+    walkSpeedStep: 1.1,
     lookSensitivity: 0.0025, // ? Radians per pixel
     // ? Just short of straight up/down, where yaw and pitch stop being distinguishable.
     maxPitch: MathUtils.degToRad(90) - 0.01,
@@ -30,6 +32,8 @@ class WalkController extends PointerLockFeature {
   private isLockPending = false;
   private yaw = 0;
   private pitch = 0;
+  // ? Kept from one walk to the next like Blender, back to the default on page reload.
+  private walkSpeed: number = WalkController.CONFIG.defaultWalkSpeed;
 
   // ? Saved on entry, to restore on cancel and to place the orbit target on confirm.
   private readonly preWalkPosition = new Vector3();
@@ -60,6 +64,8 @@ class WalkController extends PointerLockFeature {
     this.keyBindings = keyBindings;
 
     this.keyBindings.on(InputAction.ToggleWalk, this.onToggleWalk);
+    this.keyBindings.on(InputAction.WalkSpeedUp, this.onWalkSpeedUp);
+    this.keyBindings.on(InputAction.WalkSpeedDown, this.onWalkSpeedDown);
   }
 
   private onToggleWalk = (): void => {
@@ -78,6 +84,18 @@ class WalkController extends PointerLockFeature {
     this.requestLock(() => {
       this.isLockPending = false;
     });
+  };
+
+  private onWalkSpeedUp = (): void => {
+    if (!this.active) return;
+
+    this.walkSpeed *= WalkController.CONFIG.walkSpeedStep;
+  };
+
+  private onWalkSpeedDown = (): void => {
+    if (!this.active) return;
+
+    this.walkSpeed /= WalkController.CONFIG.walkSpeedStep;
   };
 
   private onPointerMove = ({ movementX, movementY }: PointerEvent): void => {
@@ -163,8 +181,7 @@ class WalkController extends PointerLockFeature {
 
   /** Moves the camera with the held movement keys, call it every frame while `isActive`. */
   public tick(deltaSeconds: number): void {
-    const { walkSpeed } = WalkController.CONFIG;
-    const { yaw, pitch, keyBindings } = this;
+    const { yaw, pitch, walkSpeed, keyBindings } = this;
 
     const isMovingForward: boolean = keyBindings.isHeld(
       InputAction.MoveForward,
@@ -198,6 +215,8 @@ class WalkController extends PointerLockFeature {
     super.destroy();
     this.walkAbortController?.abort();
     this.keyBindings.off(InputAction.ToggleWalk);
+    this.keyBindings.off(InputAction.WalkSpeedUp);
+    this.keyBindings.off(InputAction.WalkSpeedDown);
   }
 }
 
