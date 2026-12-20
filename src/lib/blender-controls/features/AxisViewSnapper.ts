@@ -21,7 +21,8 @@ type SnapTween = {
   readonly to: SphericalAngles;
   // ? Orbit distance at snap start, kept for the whole tween so a snap never zooms.
   readonly distance: number;
-  readonly startTime: number;
+  // ? Summed from the frame deltas `tick()` receives.
+  elapsedSeconds: number;
 };
 
 export type SnapSettings = {
@@ -83,7 +84,8 @@ class AxisViewSnapper {
 
   /** Starts tweening to `viewName`, keeping the current zoom distance. */
   public snapTo(viewName: AxisViewName): void {
-    const view: AxisView | undefined = AxisViewSnapper.CONFIG.views.get(viewName);
+    const view: AxisView | undefined =
+      AxisViewSnapper.CONFIG.views.get(viewName);
     if (!view || !this.host.enabled) return;
 
     this.host.onAxisSnap();
@@ -104,7 +106,7 @@ class AxisViewSnapper {
       from,
       to,
       distance: this.host.getDistance(),
-      startTime: performance.now(),
+      elapsedSeconds: 0,
     };
   }
 
@@ -113,20 +115,28 @@ class AxisViewSnapper {
     this.tween = null;
   }
 
-  /** Places the camera at this frame's point of the snap. Call it before the host aims the camera. */
-  public tick(): void {
+  /**
+   * Advances the snap by `deltaSeconds` (the frame time the host already has) and places the
+   * camera there. Call it before the host aims the camera.
+   */
+  public tick(deltaSeconds: number): void {
     const { tween } = this;
     if (!tween) return;
 
-    const { from, to, distance, startTime } = tween;
+    tween.elapsedSeconds += deltaSeconds;
+    const { from, to, distance, elapsedSeconds } = tween;
     const { duration } = this.settings;
-    const elapsedSeconds: number = (performance.now() - startTime) / 1000;
+
     const progress: number =
       duration > 0 ? Math.min(elapsedSeconds / duration, 1) : 1;
     const eased: number = easeOutCubic(progress);
 
     const polar: number = THREE.MathUtils.lerp(from.polar, to.polar, eased);
-    const azimuth: number = THREE.MathUtils.lerp(from.azimuth, to.azimuth, eased);
+    const azimuth: number = THREE.MathUtils.lerp(
+      from.azimuth,
+      to.azimuth,
+      eased,
+    );
     this.placeCamera(polar, azimuth, distance);
 
     if (progress === 1) this.tween = null;
@@ -149,7 +159,11 @@ class AxisViewSnapper {
     const { object, target } = this.host;
     const { poleMargin } = AxisViewSnapper.CONFIG;
 
-    const safePolar: number = THREE.MathUtils.clamp(polar, poleMargin, Math.PI - poleMargin);
+    const safePolar: number = THREE.MathUtils.clamp(
+      polar,
+      poleMargin,
+      Math.PI - poleMargin,
+    );
     offset.setFromSphericalCoords(distance, safePolar, azimuth);
 
     // ? The angles are measured around +Y, a camera with another `up` gets them turned onto it.

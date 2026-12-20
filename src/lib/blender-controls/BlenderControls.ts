@@ -293,7 +293,7 @@ class BlenderControls extends OrbitControls {
 
     const hasChanged: boolean = this.walkController.isActive
       ? this.tickWalk(deltaSeconds)
-      : this.tickOrbit(deltaTime);
+      : this.tickOrbit(deltaSeconds);
 
     this.viewGizmo?.setOrientation(this.object.quaternion);
     this.updateSideViewAxis();
@@ -367,9 +367,9 @@ class BlenderControls extends OrbitControls {
   }
 
   /** Snap tween first: it places the camera, OrbitControls' own update then aims it. */
-  private tickOrbit(deltaTime?: number | null): boolean {
-    this.axisViewSnapper.tick();
-    return super.update(deltaTime);
+  private tickOrbit(deltaSeconds: number): boolean {
+    this.axisViewSnapper.tick(deltaSeconds);
+    return super.update(deltaSeconds);
   }
 
   /** Emits `sideviewchange` when the camera enters, leaves or switches ortho side view. */
