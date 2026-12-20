@@ -73,8 +73,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   /** The active camera. The controls swap it on Numpad 5 / Auto Perspective, so always read it from there. */
   public get instance(): THREE.PerspectiveCamera | THREE.OrthographicCamera {
     // ? OrbitControls types `object` as any `Camera`, the lib only ever puts one of these two in it.
-    return this.controls.camera as
-      THREE.PerspectiveCamera | THREE.OrthographicCamera;
+    return this.controls.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
   }
 
   constructor({ persistence }: CameraConstructor = {}) {
@@ -209,11 +208,9 @@ class Camera implements Resizable, Updatable, Destroyable {
         {
           resetPivot: () => {
             this.controls.target.set(0, 0, 0);
-            this.instance.position.copy(position);
-
-            // ? Orbiting turns `up` with the camera (upside-down views), left as is the reset view comes out rolled.
-            this.instance.up.copy(this.controls.worldUp);
             this.controls.update();
+
+            this.instance.position.copy(position);
           },
         },
         "resetPivot",
