@@ -61,7 +61,7 @@ class AxisViewSnapper {
     ),
     defaults: { duration: 0.35 } satisfies SnapSettings,
     // ? Straight up/down loses the azimuth (and with it the view's roll), OrbitControls stops just short too.
-    poleMargin: 0.000001,
+    poleMargin: 0.000_001,
   } as const;
 
   private tween: SnapTween | null = null;
