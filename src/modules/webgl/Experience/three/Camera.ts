@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
+import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
 import Experience, {
   Destroyable,
   Resizable,

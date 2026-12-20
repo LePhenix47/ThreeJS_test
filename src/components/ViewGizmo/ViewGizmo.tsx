@@ -1,7 +1,7 @@
 import { JSX, useImperativeHandle, useRef } from "react";
 import { Quaternion, Vector3 } from "three";
 
-import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
+import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
 import { InputAction } from "@utils/classes/key-bindings";
 
 import "./ViewGizmo.scss";

@@ -3,9 +3,9 @@ import { OrbitControls } from "three/examples/jsm/Addons.js";
 
 import type { CursorHandle } from "@components/Cursor/Cursor";
 import type { ViewGizmoHandle } from "@components/ViewGizmo/ViewGizmo";
-import AxisViewSnapper from "@modules/webgl/Experience/three/AxisViewSnapper";
-import MiddleDragNavigator from "@modules/webgl/Experience/three/MiddleDragNavigator";
-import WalkController from "@modules/webgl/Experience/three/WalkController";
+import AxisViewSnapper from "@modules/webgl/Experience/three/controls/AxisViewSnapper";
+import MiddleDragNavigator from "@modules/webgl/Experience/three/controls/MiddleDragNavigator";
+import WalkController from "@modules/webgl/Experience/three/controls/WalkController";
 import type { InputAction } from "@utils/classes/key-bindings";
 
 /**

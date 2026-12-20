@@ -1,6 +1,6 @@
 import { Camera, Euler, MathUtils, MOUSE, Vector3 } from "three";
 
-import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
+import PointerLockFeature from "@modules/webgl/Experience/three/controls/pointer-lock/PointerLockFeature";
 import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type WalkHost = {

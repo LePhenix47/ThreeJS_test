@@ -8,7 +8,7 @@ import BlenderAxes from "./BlenderAxes";
 import BlenderGrid from "./BlenderGrid";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import BlenderOrbitControls from "@modules/webgl/Experience/three/BlenderOrbitControls";
+import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
 import type { SideViewAxis } from "./types/view-axis";
 
 type WorldState = {

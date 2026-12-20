@@ -1,8 +1,8 @@
 import { Camera, MathUtils, MOUSE, Vector3 } from "three";
 
 import type { CursorHandle } from "@components/Cursor/Cursor";
-import PointerLockFeature from "@modules/webgl/Experience/three/PointerLockFeature";
-import VirtualCursor from "@modules/webgl/Experience/three/VirtualCursor";
+import PointerLockFeature from "@modules/webgl/Experience/three/controls/pointer-lock/PointerLockFeature";
+import VirtualCursor from "@modules/webgl/Experience/three/controls/pointer-lock/VirtualCursor";
 import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 import { wrapValue } from "@/utils/numbers/math";
 
