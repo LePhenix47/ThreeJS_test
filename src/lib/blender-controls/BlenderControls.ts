@@ -9,6 +9,7 @@ import AxisViewSnapper from "./features/AxisViewSnapper";
 import MiddleDragNavigator from "./features/MiddleDragNavigator";
 import type { SnapSettings } from "./features/AxisViewSnapper";
 import type { DragSettings } from "./features/MiddleDragNavigator";
+import ProjectionSwitcher from "./features/ProjectionSwitcher";
 import WalkController from "./features/WalkController";
 import type { WalkSettings } from "./features/WalkController";
 import KeyBindings from "./KeyBindings";
@@ -38,6 +39,12 @@ export type BlenderControlsOptions = Partial<{
   drag: Partial<DragSettings>;
   autoPerspective: boolean;
   /**
+   * Swaps between a perspective and an orthographic camera by itself (Numpad 5, Auto Perspective).
+   * Render with `controls.object`, it's always the active camera. `false` only emits
+   * `projectionchange` and leaves the swap to you.
+   */
+  manageProjection: boolean;
+  /**
    * Built-in DOM cursor shown during pointer-locked drags, unless `attachCursor` gave another one.
    * `true` picks the OS-looking image, `false` shows none, `{ src }` uses your own: one URL for
    * every OS, or one per OS like `{ src: { windows: url, mac: url } }`. `{ element }` shows your
@@ -48,7 +55,10 @@ export type BlenderControlsOptions = Partial<{
 }>;
 
 export type BlenderControlsEventMap = OrbitControlsEventMap & {
-  /** The controls want this projection. Swap the camera, then set `controls.object` to it. */
+  /**
+   * The projection changed. With `manageProjection` (default) the swap is done and `controls.object`
+   * is the new camera. Without it, this is a request: swap the camera, then set `controls.object`.
+   */
   projectionchange: { isPerspective: boolean };
   /** The ortho side view changed, `null` once it's no longer one. */
   sideviewchange: { axis: SideViewAxis | null };
@@ -69,8 +79,11 @@ class BlenderControls extends OrbitControls {
   public static readonly CONFIG = {
     defaults: {
       autoPerspective: true,
+      manageProjection: true,
       virtualCursor: true,
     },
+    // ? Caps the measured frame time, so a frame after a long pause (hidden tab) doesn't teleport a walk.
+    maxMeasuredDeltaSeconds: 0.1,
   } as const;
 
   /** Live settings, see {@link BlenderControlsSettings}. */
@@ -82,13 +95,17 @@ class BlenderControls extends OrbitControls {
   private readonly axisViewSnapper: AxisViewSnapper;
   private readonly middleDragNavigator: MiddleDragNavigator;
   private readonly walkController: WalkController;
+  private readonly projectionSwitcher: ProjectionSwitcher | null;
 
   private viewGizmo: ViewGizmoHandle | null = null;
   private sideViewAxis: SideViewAxis | null = null;
   private readonly viewDirection = new THREE.Vector3();
+  // ? For measuring the frame time when `update()` gets no delta.
+  private lastUpdateTime: number | null = null;
 
+  /** True unless the active camera is orthographic. */
   // ? The camera only knows its type, OrbitControls is typed for any `Camera`.
-  private get isPerspective(): boolean {
+  public get isPerspective(): boolean {
     return !("isOrthographicCamera" in this.object);
   }
 
@@ -106,6 +123,7 @@ class BlenderControls extends OrbitControls {
       walk = {},
       drag = {},
       autoPerspective = defaults.autoPerspective,
+      manageProjection = defaults.manageProjection,
       virtualCursor = defaults.virtualCursor,
     } = options;
 
@@ -124,7 +142,11 @@ class BlenderControls extends OrbitControls {
     this.cursorSwitch = new CursorSwitch(virtualCursor);
 
     const { settings, keyBindings } = this;
-    this.axisViewSnapper = new AxisViewSnapper(this, keyBindings, settings.snap);
+    this.axisViewSnapper = new AxisViewSnapper(
+      this,
+      keyBindings,
+      settings.snap,
+    );
     this.middleDragNavigator = new MiddleDragNavigator(
       this,
       keyBindings,
@@ -132,6 +154,10 @@ class BlenderControls extends OrbitControls {
       settings.drag,
     );
     this.walkController = new WalkController(this, keyBindings, settings.walk);
+    this.projectionSwitcher = BlenderControls.createProjectionSwitcher(
+      object,
+      manageProjection,
+    );
 
     this.keyBindings.on("toggleProjection", this.onToggleProjection);
   }
@@ -154,6 +180,14 @@ class BlenderControls extends OrbitControls {
     this.viewGizmo = handle;
   }
 
+  /**
+   * Switches to perspective (`true`) or orthographic (`false`), same as Numpad 5. Does nothing if
+   * it's already that projection. Without `manageProjection`, only emits the request.
+   */
+  public setPerspective(isPerspective: boolean): void {
+    this.requestProjection(isPerspective);
+  }
+
   /** Tweens to an axis view, same as its numpad shortcut. */
   public snapToView(view: AxisViewName): void {
     this.axisViewSnapper.snapTo(view);
@@ -170,7 +204,10 @@ class BlenderControls extends OrbitControls {
   }
 
   /** Binds `combo` to `action`, returns the action that lost that combo, if any. */
-  public setBinding(action: BlenderAction, combo: string): BlenderAction | null {
+  public setBinding(
+    action: BlenderAction,
+    combo: string,
+  ): BlenderAction | null {
     return this.keyBindings.setBinding(action, combo);
   }
 
@@ -191,7 +228,9 @@ class BlenderControls extends OrbitControls {
     if (!this.settings.autoPerspective) return;
 
     const { x, y, z } = this.object.getWorldDirection(this.viewDirection);
-    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < AXIS_ALIGNED_THRESHOLD) {
+    if (
+      Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < AXIS_ALIGNED_THRESHOLD
+    ) {
       return;
     }
 
@@ -208,13 +247,21 @@ class BlenderControls extends OrbitControls {
     this.emit("walkend", { confirmed });
   }
 
-  /** Orbits as usual, or moves the camera with `WalkController` while walking. Call it every frame. */
+  /**
+   * Orbits as usual, or moves the camera with `WalkController` while walking. Call it every frame.
+   * `deltaTime` (seconds) is optional, it gets measured when left out.
+   */
   public override update(deltaTime?: number | null): boolean {
     // ? `super()` already calls `update()` once, before any field below exists.
     if (!this.walkController) return super.update(deltaTime);
 
+    const deltaSeconds: number = deltaTime ?? this.measureDeltaSeconds();
+    this.lastUpdateTime = performance.now();
+
+    if (!this.isPerspective) this.projectionSwitcher?.syncAspect();
+
     const hasChanged: boolean = this.walkController.isActive
-      ? this.tickWalk(deltaTime)
+      ? this.tickWalk(deltaSeconds)
       : this.tickOrbit(deltaTime);
 
     this.viewGizmo?.setOrientation(this.object.quaternion);
@@ -233,20 +280,57 @@ class BlenderControls extends OrbitControls {
     super.dispose();
   }
 
+  /** Only cameras with a projection to switch can be managed, anything else keeps the event-only behavior. */
+  private static createProjectionSwitcher(
+    camera: THREE.Camera,
+    manageProjection: boolean,
+  ): ProjectionSwitcher | null {
+    if (!manageProjection) return null;
+
+    if (
+      !(camera instanceof THREE.PerspectiveCamera) &&
+      !(camera instanceof THREE.OrthographicCamera)
+    ) {
+      return null;
+    }
+
+    return new ProjectionSwitcher(camera);
+  }
+
   private onToggleProjection = (): void => {
     this.requestProjection(!this.isPerspective);
   };
 
-  /** Asks the app for a projection, only when it differs from the current camera. */
+  /** Swaps the camera (managed) or asks the app to, only when it differs from the current one. */
   private requestProjection(isPerspective: boolean): void {
     if (isPerspective === this.isPerspective) return;
+
+    const { projectionSwitcher } = this;
+    if (projectionSwitcher) {
+      this.object = projectionSwitcher.switchTo(
+        isPerspective,
+        this.object,
+        this.getDistance(),
+      );
+    }
 
     this.emit("projectionchange", { isPerspective });
   }
 
+  /** Seconds since the last `update()`, capped. 0 on the first frame. */
+  private measureDeltaSeconds(): number {
+    const { lastUpdateTime } = this;
+    if (lastUpdateTime === null) return 0;
+
+    const { maxMeasuredDeltaSeconds } = BlenderControls.CONFIG;
+    const elapsedSeconds: number = (performance.now() - lastUpdateTime) / 1_000;
+
+    return Math.min(elapsedSeconds, maxMeasuredDeltaSeconds);
+  }
+
   /** Walk moves the camera itself, so the frame always counts as changed. */
-  private tickWalk(deltaTime?: number | null): boolean {
-    this.walkController.tick(deltaTime ?? 0);
+  private tickWalk(deltaSeconds: number): boolean {
+    this.walkController.tick(deltaSeconds);
     return true;
   }
 
@@ -281,7 +365,8 @@ class BlenderControls extends OrbitControls {
     type: T,
     data: Omit<BlenderControlsEventMap[T], "type">,
   ): void {
-    const dispatcher = this as unknown as THREE.EventDispatcher<BlenderControlsEventMap>;
+    const dispatcher =
+      this as unknown as THREE.EventDispatcher<BlenderControlsEventMap>;
     dispatcher.dispatchEvent({ type, ...data } as never);
   }
 }
