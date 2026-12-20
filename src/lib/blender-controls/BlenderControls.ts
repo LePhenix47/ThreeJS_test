@@ -289,7 +289,7 @@ class BlenderControls extends OrbitControls {
     const deltaSeconds: number = deltaTime ?? this.measureDeltaSeconds();
     this.lastUpdateTime = performance.now();
 
-    if (!this.isPerspective) this.projectionSwitcher?.syncAspect();
+    if (!this.isPerspective) this.projectionSwitcher?.syncOrthographic(this.getDistance());
 
     const hasChanged: boolean = this.walkController.isActive
       ? this.tickWalk(deltaSeconds)

@@ -69,19 +69,29 @@ class ProjectionSwitcher {
   }
 
   /**
-   * Keeps the ortho camera's width in step with the perspective camera's aspect, which the app's
-   * usual resize code (`camera.aspect = ...`) already updates. Call it every frame.
+   * Keeps the ortho camera in step with the view, call it every frame:
+   * - its width follows the perspective camera's aspect, which the app's usual resize code
+   *   (`camera.aspect = ...`) already updates;
+   * - its clip range is centered on the target (`distance` ahead), reaching the perspective `far`
+   *   on each side, and grows with the zoom-out like the visible area. Like Blender, nothing near
+   *   the target gets clipped, and the grid's fade is symmetric around it.
    */
-  public syncAspect(): void {
+  public syncOrthographic(distance: number): void {
     const { orthographic } = this;
-    const { aspect } = this.perspective;
-    const { top: halfHeight } = orthographic;
+    const { aspect, far: reach } = this.perspective;
+    const { top: halfHeight, zoom } = orthographic;
 
     const halfWidth: number = halfHeight * aspect;
-    if (orthographic.right === halfWidth) return;
+    const near: number = distance - reach / zoom;
+    const far: number = distance + reach / zoom;
+    if (orthographic.right === halfWidth && orthographic.near === near && orthographic.far === far) {
+      return;
+    }
 
     orthographic.left = -halfWidth;
     orthographic.right = halfWidth;
+    orthographic.near = near;
+    orthographic.far = far;
     orthographic.updateProjectionMatrix();
   }
 

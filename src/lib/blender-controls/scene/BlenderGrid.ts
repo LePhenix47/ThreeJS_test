@@ -52,8 +52,57 @@ class BlenderGrid extends THREE.Group {
     this.bigGrid = new THREE.GridHelper(size, size / bigCellSize, colorBig, colorBig);
     // * Keeps the small grid from hiding the big one
     this.bigGrid.renderOrder = 0.5;
+    BlenderGrid.addOrthoClipFade(this.smallGrid);
+    BlenderGrid.addOrthoClipFade(this.bigGrid);
 
     this.add(this.smallGrid, this.bigGrid);
+  }
+
+  /**
+   * Blender's ortho grid fade (overlay_grid_frag.glsl): in ortho, the grid fades to 0 at both the
+   * near and the far plane instead of being cut there, and skips the fog, which only fades the far side.
+   */
+  private static addOrthoClipFade({ material }: THREE.GridHelper): void {
+    // ? The fade goes through alpha.
+    material.transparent = true;
+
+    material.onBeforeCompile = (parameters) => {
+      // ? three only sets `isOrthographic` for mesh and shader materials, so the grid reads it from
+      // ? its projection: [3][3] is 1 in ortho, 0 in perspective.
+      parameters.vertexShader = parameters.vertexShader
+        .replace(
+          /* glsl */ `#include <common>`,
+          /* glsl */ `#include <common>
+          varying float vIsOrtho;`,
+        )
+        .replace(
+          /* glsl */ `#include <project_vertex>`,
+          /* glsl */ `#include <project_vertex>
+          vIsOrtho = projectionMatrix[3][3];`,
+        );
+
+      parameters.fragmentShader = parameters.fragmentShader
+        .replace(
+          /* glsl */ `#include <common>`,
+          /* glsl */ `#include <common>
+          varying float vIsOrtho;`,
+        )
+        .replace(
+          /* glsl */ `#include <opaque_fragment>`,
+          /* glsl */ `if (vIsOrtho > 0.5) {
+            // ? -1 at the near plane, +1 at the far plane: opaque in the middle half, 0 at both planes.
+            float clipDepth = abs(gl_FragCoord.z * 2.0 - 1.0);
+            diffuseColor.a *= 1.0 - smoothstep(0.0, 0.5, clipDepth - 0.5);
+          }
+          #include <opaque_fragment>`,
+        )
+        .replace(
+          /* glsl */ `#include <fog_fragment>`,
+          /* glsl */ `if (vIsOrtho < 0.5) {
+            #include <fog_fragment>
+          }`,
+        );
+    };
   }
 
   /** Recolors the fine grid. */
