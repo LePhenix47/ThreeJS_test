@@ -1,12 +1,11 @@
 import type { Destroyable } from "@/utils/types/lifecycle.type";
 
 /**
- * Shared Pointer Lock plumbing for `MiddleDragNavigator` and `WalkController`: one lifetime
- * `pointerlockchange` listener, dispatching to `onPointerLockAcquired`/`onPointerLockReleased`
- * hooks a subclass implements, plus a `requestLock` helper for the repeated
- * `requestPointerLock().catch(...)` dance. A subclass still owns its own pending-request state —
- * every subclass's listener fires on every lock change in the document, not just the one it
- * caused, so each hook must check for itself whether the change was actually its own request.
+ * Pointer lock base for `MiddleDragNavigator` and `WalkController`: calls `onPointerLockAcquired`
+ * and `onPointerLockReleased` when the lock changes.
+ *
+ * Every subclass hears every lock change, including the ones another subclass asked for, so each
+ * hook must check that the lock was its own request.
  */
 abstract class PointerLockFeature implements Destroyable {
   private readonly lifetimeAbortController = new AbortController();
@@ -37,6 +36,7 @@ abstract class PointerLockFeature implements Destroyable {
     });
   }
 
+  /** Asks for pointer lock on `domElement`, `onDenied` runs if the browser refuses. */
   protected requestLock(onDenied: () => void): void {
     this.domElement?.requestPointerLock()?.catch(() => {
       console.warn(

@@ -1,9 +1,8 @@
 import type { CursorHandle } from "@components/Cursor/Cursor";
 
 /**
- * Bridge to the React-owned `Cursor` component — `ThreeScene` attaches the real handle once
- * mounted, via `attachHandle`. `MiddleDragNavigator` calls `show`/`hide`/`setPosition` the same
- * way regardless of whether the handle has attached yet; before it has, those calls are no-ops.
+ * Talks to the React `Cursor` component through its handle, which `ThreeScene` attaches once
+ * mounted. Calls before that do nothing.
  */
 class VirtualCursor {
   private handle: CursorHandle | null = null;

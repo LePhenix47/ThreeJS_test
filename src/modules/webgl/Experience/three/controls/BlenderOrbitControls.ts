@@ -9,16 +9,11 @@ import WalkController from "@modules/webgl/Experience/three/controls/WalkControl
 import type { InputAction } from "@utils/classes/key-bindings";
 
 /**
- * `OrbitControls` with Blender's viewport navigation layered on top, split across three
- * collaborators: `AxisViewSnapper` (numpad views), `MiddleDragNavigator` (middle-drag
- * orbit/pan/zoom/dolly), `WalkController` (Shift+F Walk). Each is handed `this` as its "host" —
- * `OrbitControls`' own public API (`pan`, `rotateLeft`, `rotateUp`, `object`, `target`, `enabled`,
- * ...) is all any of them needs, so none touch private internals and this class stays stable
- * across three.js upgrades.
+ * `OrbitControls` with Blender's viewport navigation on top. Each feature is its own class
+ * (`AxisViewSnapper`, `MiddleDragNavigator`, `WalkController`) and moves the camera through this
+ * class' public API only (`rotateLeft`, `pan`, `target`, ...).
  *
- * `enabled` doubles as the lock each collaborator uses to keep the other two from starting mid
- * mode: whichever one is active sets it `false` for its duration, and the other two's start
- * handlers both check it before requesting their own Pointer Lock.
+ * `enabled` doubles as a lock: the running feature sets it to `false`, so the others can't start.
  */
 class BlenderOrbitControls extends OrbitControls {
   public static readonly CONFIG = {
@@ -38,9 +33,7 @@ class BlenderOrbitControls extends OrbitControls {
   ) {
     super(object, domElement);
 
-    // ? LMB/RMB are tool/selection clicks in Blender, not camera navigation, so they're freed up
-    // ? here instead of rotating/panning by default. MIDDLE is left unmapped on purpose — see
-    // ? `MiddleDragNavigator`, its dispatch is handled there instead of through `mouseButtons`.
+    // ? Blender keeps left/right click for selection, and `MiddleDragNavigator` handles the middle button itself.
     this.mouseButtons.LEFT = null;
     this.mouseButtons.MIDDLE = null;
     this.mouseButtons.RIGHT = null;
@@ -50,7 +43,7 @@ class BlenderOrbitControls extends OrbitControls {
     this.walkController = new WalkController(this);
   }
 
-  /** Forwards to the `VirtualCursor` `MiddleDragNavigator` drives during middle-drag. */
+  /** Forwards the React `Cursor` handle to `MiddleDragNavigator`. */
   public attachCursorHandle(handle: CursorHandle): void {
     this.middleDragNavigator.attachCursorHandle(handle);
   }
@@ -69,7 +62,8 @@ class BlenderOrbitControls extends OrbitControls {
   public onOrbitStart(): void {
     const { axisAlignedThreshold } = BlenderOrbitControls.CONFIG;
     const { x, y, z } = this.object.getWorldDirection(new Vector3());
-    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < axisAlignedThreshold) return;
+    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < axisAlignedThreshold)
+      return;
 
     this.setPerspective(true);
   }
@@ -79,14 +73,9 @@ class BlenderOrbitControls extends OrbitControls {
     this.axisViewSnapper.snapTo(action);
   }
 
-  /**
-   * While walking, the free-look camera transform is driven directly by `WalkController.tick`
-   * instead of `OrbitControls`' own orbit-around-a-target math — the two models are mutually
-   * exclusive, a camera can't be mid-orbit and mid-walk at once.
-   */
+  /** Orbits as usual, or moves the camera with `WalkController` while walking. */
   public override update(deltaTime?: number | null): boolean {
-    // ? `super(object, domElement)` calls `update()` once before this constructor's body runs,
-    // ? so the collaborator fields below don't exist yet at that first call.
+    // ? `super()` already calls `update()` once, before `walkController` exists, hence the `?.`.
     const hasChanged: boolean = this.walkController?.isActive
       ? this.tickWalk(deltaTime)
       : super.update(deltaTime);
@@ -96,6 +85,7 @@ class BlenderOrbitControls extends OrbitControls {
     return hasChanged;
   }
 
+  /** Walk moves the camera itself, so the frame always counts as changed. */
   private tickWalk(deltaTime?: number | null): boolean {
     this.walkController.tick(deltaTime ?? 0);
     return true;

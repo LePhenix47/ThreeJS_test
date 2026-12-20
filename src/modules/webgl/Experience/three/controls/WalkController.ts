@@ -13,91 +13,44 @@ type WalkHost = {
 };
 
 /**
- * Shift+F Walk/Fly: pointer-locked mouselook + WASD, confirm/cancel on click. Takes over the
- * camera's transform directly (free-look has no orbit target), so callers must route `update()`
- * through `tick()` while `isActive` instead of running their own orbit math.
- *
- * Toggle and movement are both read through {@link KeyBindings} — toggling via its one-shot
- * `on()` dispatch, movement via its continuously-tracked `isHeld()`, so both stay remappable
- * through the same debug GUI instead of this class matching raw `event.code` itself.
+ * Blender's Walk mode (Shift+F): mouselook + WASD under pointer lock. Left click keeps the new
+ * position, right click goes back. While active, the host calls `tick()` instead of orbiting.
  */
 class WalkController extends PointerLockFeature {
   public static readonly CONFIG = {
-    // ? Units/second and radians/pixel — both starting guesses, depend on scene scale and feel,
-    // ? expect to retune once tested.
-    walkSpeed: 4,
-    walkLookSensitivity: 0.0025,
+    walkSpeed: 4, // ? Units per second
+    lookSensitivity: 0.0025, // ? Radians per pixel
+    // ? Just short of straight up/down, where yaw and pitch stop being distinguishable.
+    maxPitch: MathUtils.degToRad(90) - 0.01,
   } as const;
 
-  private active = false;
-  private pendingWalk = false;
-  private walkYaw = 0;
-  private walkPitch = 0;
-  private preWalkDistance = 0;
-  private readonly preWalkPosition = new Vector3();
-  // ? Default true so Esc/blur/toggle-key exits (none of which go through `onWalkClick`) keep
-  // ? the walked-to position, matching this feature's original exit behavior.
-  private pendingWalkExitConfirm = true;
-  // ? Re-created per walk session so `exitWalk` can drop both of these listeners in one call
-  // ? instead of pairing each with its own `removeEventListener`.
-  private walkAbortController: AbortController | null = null;
   private readonly keyBindings: KeyBindings;
+
+  private active = false;
+  private isLockPending = false;
+  private yaw = 0;
+  private pitch = 0;
+
+  // ? Saved on entry, to restore on cancel and to place the orbit target on confirm.
+  private readonly preWalkPosition = new Vector3();
+  private preWalkDistance = 0;
+  // ? Esc, focus loss and the toggle key don't click, they keep the position like a left click.
+  private keepWalkedPosition = true;
+
+  // ? One controller per walk, aborting it removes both walk listeners at once.
+  private walkAbortController: AbortController | null = null;
+
+  public get isActive(): boolean {
+    return this.active;
+  }
 
   protected get domElement(): HTMLElement | SVGElement | null {
     return this.host.domElement;
   }
 
-  private readonly onToggleWalk = (): void => {
-    if (!this.host.domElement) return;
-
-    if (this.active) {
-      document.exitPointerLock();
-      return;
-    }
-
-    if (!this.host.enabled) return;
-    this.pendingWalk = true;
-
-    // ? Rejects in a few real cases (no preceding user gesture, Firefox's brief cooldown after
-    // ? an Esc exit) — `active` only flips once `pointerlockchange` actually confirms the lock,
-    // ? so a rejection here just leaves orbit mode untouched instead of a broken state.
-    this.requestLock(() => {
-      this.pendingWalk = false;
-    });
-  };
-
-  private readonly onWalkPointerMove = (event: PointerEvent): void => {
-    const { walkLookSensitivity } = WalkController.CONFIG;
-    const { movementX, movementY } = event;
-
-    // ? Stops just short of straight up/down — exact ±90° is this basis' singularity, same
-    // ? reason OrbitControls keeps its own polar angle a hair off the poles.
-    const maxPitch: number = MathUtils.degToRad(90) - 0.01;
-
-    this.walkYaw -= movementX * walkLookSensitivity;
-    this.walkPitch = Math.max(
-      -maxPitch,
-      Math.min(maxPitch, this.walkPitch - movementY * walkLookSensitivity),
-    );
-
-    this.host.object.quaternion.setFromEuler(
-      new Euler(this.walkPitch, this.walkYaw, 0, "YXZ"),
-    );
-  };
-
-  /**
-   * Left click confirms the walk (keeps the flown-to position), right click cancels it (snaps
-   * back to wherever the camera was before walking started), matching Blender's own Walk/Fly
-   * confirm/cancel convention. Middle click is a no-op — it's already spoken for by the drag
-   * navigator, which doesn't run while walking.
-   */
-  private readonly onWalkClick = (event: PointerEvent): void => {
-    if (event.button === MOUSE.MIDDLE) return;
-
-    event.preventDefault();
-    this.pendingWalkExitConfirm = event.button === MOUSE.LEFT;
-    document.exitPointerLock();
-  };
+  private get camera(): Camera {
+    return this.host.object;
+  }
 
   constructor(private readonly host: WalkHost) {
     super();
@@ -109,111 +62,136 @@ class WalkController extends PointerLockFeature {
     this.keyBindings.on(InputAction.ToggleWalk, this.onToggleWalk);
   }
 
-  public get isActive(): boolean {
-    return this.active;
-  }
+  private onToggleWalk = (): void => {
+    if (!this.domElement) return;
+
+    if (this.active) {
+      document.exitPointerLock();
+      return;
+    }
+
+    if (!this.host.enabled) return;
+
+    // ? The browser can refuse the lock (no recent user gesture, Firefox cooldown after Esc).
+    // ? Walk only starts once the lock is confirmed, so a refusal changes nothing.
+    this.isLockPending = true;
+    this.requestLock(() => {
+      this.isLockPending = false;
+    });
+  };
+
+  private onPointerMove = ({ movementX, movementY }: PointerEvent): void => {
+    const { lookSensitivity, maxPitch } = WalkController.CONFIG;
+
+    this.yaw -= movementX * lookSensitivity;
+    this.pitch = MathUtils.clamp(
+      this.pitch - movementY * lookSensitivity,
+      -maxPitch,
+      maxPitch,
+    );
+
+    this.camera.quaternion.setFromEuler(
+      new Euler(this.pitch, this.yaw, 0, "YXZ"),
+    );
+  };
+
+  /** Left click confirms, right click cancels, middle click does nothing (Blender's convention). */
+  private onPointerDown = (event: PointerEvent): void => {
+    const { button } = event;
+    if (button === MOUSE.MIDDLE) return;
+
+    event.preventDefault();
+    this.keepWalkedPosition = button === MOUSE.LEFT;
+    document.exitPointerLock();
+  };
 
   protected onPointerLockAcquired(): void {
-    if (this.pendingWalk) this.enterWalk();
-    this.pendingWalk = false;
+    if (this.isLockPending) this.enterWalk();
+    this.isLockPending = false;
   }
 
   protected onPointerLockReleased(): void {
-    if (this.active) this.exitWalk(this.pendingWalkExitConfirm);
+    if (this.active) this.exitWalk();
   }
 
-  /**
-   * Pointer lock just succeeded — captures the camera's current look direction as this
-   * feature's own yaw/pitch (free-look has no orbit target, so it can't derive this from
-   * `getPolarAngle`/`getAzimuthalAngle`) and starts listening for mouselook + movement. Disables
-   * native dispatch (`enabled`) rather than just this class' own listeners — native still tries
-   * to `setPointerCapture` on any pointerdown regardless of `mouseButtons`, which throws while
-   * the pointer is locked.
-   */
+  /** Saves where the camera is, reads its yaw/pitch, then starts listening to the mouse. */
   private enterWalk(): void {
     this.active = true;
+    // ? Also stops OrbitControls' own pointerdown, which calls `setPointerCapture` and throws while locked.
     this.host.enabled = false;
+
+    this.preWalkPosition.copy(this.camera.position);
     this.preWalkDistance = this.host.getDistance();
-    this.preWalkPosition.copy(this.host.object.position);
-    this.pendingWalkExitConfirm = true;
+    this.keepWalkedPosition = true;
 
     const { x, y } = new Euler().setFromQuaternion(
-      this.host.object.quaternion,
+      this.camera.quaternion,
       "YXZ",
     );
-    this.walkPitch = x;
-    this.walkYaw = y;
+    this.pitch = x;
+    this.yaw = y;
 
-    const walkAbortController = new AbortController();
-    const { signal } = walkAbortController;
-    document.addEventListener("pointermove", this.onWalkPointerMove, {
-      signal,
-    });
-    document.addEventListener("pointerdown", this.onWalkClick, { signal });
-    this.walkAbortController = walkAbortController;
+    this.walkAbortController = new AbortController();
+    const { signal } = this.walkAbortController;
+    document.addEventListener("pointermove", this.onPointerMove, { signal });
+    document.addEventListener("pointerdown", this.onPointerDown, { signal });
   }
 
-  /**
-   * Pointer lock just ended, whether from a confirm/cancel click, Esc, or losing focus.
-   *
-   * Confirmed: re-targets the orbit pivot to in front of wherever walking left the camera, at
-   * the same distance it had before walking — otherwise the next orbit `update()` would snap
-   * the camera back to the stale pre-walk target/spherical state instead of picking up from here.
-   *
-   * Cancelled: restores the pre-walk position. `target`/`_spherical` were never touched during
-   * the walk, so putting the camera back where it started and calling `update()` re-derives the
-   * exact original orientation on its own, no need to cache/restore the quaternion separately.
-   */
-  private exitWalk(confirm: boolean): void {
+  /** Stops listening, then either keeps the walked-to position or puts the camera back. */
+  private exitWalk(): void {
     this.active = false;
     this.host.enabled = true;
     this.walkAbortController?.abort();
     this.walkAbortController = null;
 
-    if (!confirm) {
-      this.host.object.position.copy(this.preWalkPosition);
+    if (!this.keepWalkedPosition) {
+      // ? The orbit target never moved, so `update()` rebuilds the old orientation from the old position.
+      this.camera.position.copy(this.preWalkPosition);
       this.host.update();
       return;
     }
 
+    // ? Moves the orbit target in front of the camera, or the next orbit would jump back to the old one.
     const forward: Vector3 = new Vector3(0, 0, -1).applyQuaternion(
-      this.host.object.quaternion,
+      this.camera.quaternion,
     );
     this.host.target
-      .copy(this.host.object.position)
+      .copy(this.camera.position)
       .addScaledVector(forward, this.preWalkDistance);
-
     this.host.update();
   }
 
-  // ? Forward/back follows the full look direction (pitch included), so looking up/down and
-  // ? moving forward climbs/descends — free-fly, not ground-walking. Strafe stays yaw-only;
-  // ? tilting sideways movement with pitch would feel wrong even in free-fly.
+  /** Moves the camera with the held movement keys, call it every frame while `isActive`. */
   public tick(deltaSeconds: number): void {
     const { walkSpeed } = WalkController.CONFIG;
-    const { walkYaw, walkPitch, keyBindings } = this;
+    const { yaw, pitch, keyBindings } = this;
 
-    const movingForward = keyBindings.isHeld(InputAction.MoveForward);
-    const movingBack = keyBindings.isHeld(InputAction.MoveBack);
-    const movingRight = keyBindings.isHeld(InputAction.MoveRight);
-    const movingLeft = keyBindings.isHeld(InputAction.MoveLeft);
-    if (!movingForward && !movingBack && !movingRight && !movingLeft) return;
+    const isMovingForward: boolean = keyBindings.isHeld(
+      InputAction.MoveForward,
+    );
+    const isMovingBack: boolean = keyBindings.isHeld(InputAction.MoveBack);
+    const isMovingRight: boolean = keyBindings.isHeld(InputAction.MoveRight);
+    const isMovingLeft: boolean = keyBindings.isHeld(InputAction.MoveLeft);
 
-    const lookDirection: Euler = new Euler(walkPitch, walkYaw, 0, "YXZ");
-    const yawOnly: Euler = new Euler(0, walkYaw, 0, "YXZ");
-    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(lookDirection);
-    const right: Vector3 = new Vector3(1, 0, 0).applyEuler(yawOnly);
+    // ? Forward follows the pitch too (looking up and walking forward climbs), strafing stays level.
+    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(
+      new Euler(pitch, yaw, 0, "YXZ"),
+    );
+    const right: Vector3 = new Vector3(1, 0, 0).applyEuler(
+      new Euler(0, yaw, 0, "YXZ"),
+    );
 
-    const moveDirection: Vector3 = new Vector3();
-    if (movingForward) moveDirection.add(forward);
-    if (movingBack) moveDirection.sub(forward);
-    if (movingRight) moveDirection.add(right);
-    if (movingLeft) moveDirection.sub(right);
+    const moveDirection = new Vector3();
+    if (isMovingForward) moveDirection.add(forward);
+    if (isMovingBack) moveDirection.sub(forward);
+    if (isMovingRight) moveDirection.add(right);
+    if (isMovingLeft) moveDirection.sub(right);
 
+    // ? No key held, or opposite keys cancelling out.
     if (moveDirection.lengthSq() === 0) return;
 
     moveDirection.normalize().multiplyScalar(walkSpeed * deltaSeconds);
-    this.host.object.position.add(moveDirection);
+    this.camera.position.add(moveDirection);
   }
 
   public override destroy(): void {

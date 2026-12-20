@@ -6,8 +6,8 @@ import { shortestAngleDelta } from "@/utils/numbers/math";
 import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type AxisView = {
-  readonly azimuth: number;
-  readonly polar: number;
+  readonly azimuthDeg: number;
+  readonly polarDeg: number;
 };
 
 type AxisSnapHost = {
@@ -19,37 +19,18 @@ type AxisSnapHost = {
   onAxisSnap(): void;
 };
 
-/** Numpad 1/3/7 (+Shift) axis-snap, Blender's own view shortcuts. */
+/** Blender's numpad views (1/3/7, Shift for the opposite side): tweens the camera onto an axis. */
 class AxisViewSnapper implements Destroyable {
   public static readonly CONFIG = {
-    // ? At the poles (top/bottom) azimuth sets the view's roll. 0 keeps X pointing right, like
-    // ? Blender's top/bottom views.
+    // ? At the poles (top/bottom) azimuth sets the view's roll, 0 keeps X pointing right like Blender.
     views: new Map<InputAction, AxisView>(
       Object.entries({
-        [InputAction.ViewFront]: {
-          azimuth: MathUtils.degToRad(0),
-          polar: MathUtils.degToRad(90),
-        },
-        [InputAction.ViewBack]: {
-          azimuth: MathUtils.degToRad(180),
-          polar: MathUtils.degToRad(90),
-        },
-        [InputAction.ViewRight]: {
-          azimuth: MathUtils.degToRad(90),
-          polar: MathUtils.degToRad(90),
-        },
-        [InputAction.ViewLeft]: {
-          azimuth: MathUtils.degToRad(-90),
-          polar: MathUtils.degToRad(90),
-        },
-        [InputAction.ViewTop]: {
-          azimuth: MathUtils.degToRad(0),
-          polar: MathUtils.degToRad(0),
-        },
-        [InputAction.ViewBottom]: {
-          azimuth: MathUtils.degToRad(0),
-          polar: MathUtils.degToRad(180),
-        },
+        [InputAction.ViewFront]: { azimuthDeg: 0, polarDeg: 90 },
+        [InputAction.ViewBack]: { azimuthDeg: 180, polarDeg: 90 },
+        [InputAction.ViewRight]: { azimuthDeg: 90, polarDeg: 90 },
+        [InputAction.ViewLeft]: { azimuthDeg: -90, polarDeg: 90 },
+        [InputAction.ViewTop]: { azimuthDeg: 0, polarDeg: 0 },
+        [InputAction.ViewBottom]: { azimuthDeg: 0, polarDeg: 180 },
       }) as Array<[InputAction, AxisView]>,
     ),
     snapDuration: 0.35,
@@ -63,45 +44,39 @@ class AxisViewSnapper implements Destroyable {
     if (!keyBindings) throw new Error("KeyBindings instance not found");
     this.keyBindings = keyBindings;
 
-    const { views } = AxisViewSnapper.CONFIG;
-    for (const [action, view] of views) {
-      this.keyBindings.on(action, () => this.onViewAction(view));
+    for (const action of AxisViewSnapper.CONFIG.views.keys()) {
+      this.keyBindings.on(action, () => this.snapTo(action));
     }
   }
 
-  private readonly onViewAction = (view: AxisView): void => {
-    if (!this.host.enabled) return;
-
-    this.snapToView(view);
-  };
-
-  /** Same snap as the numpad shortcut for `action`, for callers that aren't the keyboard. */
+  /** Tweens to the axis view bound to `action`, keeping the current zoom distance. */
   public snapTo(action: InputAction): void {
-    const view = AxisViewSnapper.CONFIG.views.get(action);
-    if (!view) return;
+    const { views, snapDuration } = AxisViewSnapper.CONFIG;
+    const view: AxisView | undefined = views.get(action);
+    if (!view || !this.host.enabled) return;
 
-    this.onViewAction(view);
-  }
-
-  /** Tweens to a preset axis view, preserving the current zoom distance. */
-  private snapToView({ azimuth, polar }: AxisView): void {
     this.activeTween?.kill();
     this.host.onAxisSnap();
 
+    const { azimuthDeg, polarDeg } = view;
     const current = {
       polar: this.host.getPolarAngle(),
       azimuth: this.host.getAzimuthalAngle(),
     };
+    const targetAzimuth: number = MathUtils.degToRad(azimuthDeg);
     const target = {
-      polar,
-      azimuth: current.azimuth + shortestAngleDelta(current.azimuth, azimuth),
+      polar: MathUtils.degToRad(polarDeg),
+      // ? Goes the short way around, 350° to 10° turns 20° instead of 340°.
+      azimuth:
+        current.azimuth + shortestAngleDelta(current.azimuth, targetAzimuth),
     };
     const progress = { ...current };
 
     this.activeTween = gsap.to(progress, {
       ...target,
-      duration: AxisViewSnapper.CONFIG.snapDuration,
+      duration: snapDuration,
       ease: "power2.out",
+      // ? OrbitControls only rotates by relative amounts, so each frame applies the step since the last one.
       onUpdate: () => {
         this.host.rotateUp(current.polar - progress.polar);
         this.host.rotateLeft(current.azimuth - progress.azimuth);
@@ -114,8 +89,7 @@ class AxisViewSnapper implements Destroyable {
   public destroy(): void {
     this.activeTween?.kill();
 
-    const { views } = AxisViewSnapper.CONFIG;
-    for (const [action] of views) {
+    for (const action of AxisViewSnapper.CONFIG.views.keys()) {
       this.keyBindings.off(action);
     }
   }
