@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 import { useLoadingStore } from "@/stores/useLoadingStore";
 
+import "@lib/blender-controls/blender-controls.css";
 import "./ThreeScene.scss";
 import Experience from "@modules/webgl/Experience/Experience";
 
@@ -13,7 +14,7 @@ import ViewGizmo from "@components/ViewGizmo/ViewGizmo";
 import type { ViewGizmoHandle } from "@components/ViewGizmo/ViewGizmo";
 import textures from "@modules/webgl/Experience/sources/textures";
 import models from "@modules/webgl/Experience/sources/models";
-import type { InputAction } from "@utils/classes/key-bindings";
+import type { AxisViewName } from "@lib/blender-controls";
 
 type ThreeSceneProps = {
   className?: string;
@@ -72,12 +73,12 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
 
     const cursorHandle = cursorHandleRef.current;
     if (cursorHandle) {
-      controls.attachCursorHandle(cursorHandle);
+      controls.attachCursor(cursorHandle);
     }
 
     const viewGizmoHandle = viewGizmoHandleRef.current;
     if (viewGizmoHandle) {
-      controls.attachViewGizmoHandle(viewGizmoHandle);
+      controls.attachViewGizmo(viewGizmoHandle);
     }
 
     return () => {
@@ -92,8 +93,8 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
     return setupThreeScene(canvasRef.current) || undefined;
   }, [setupThreeScene]);
 
-  function handleViewSelect(action: InputAction): void {
-    experienceRef.current?.camera.controls.snapToView(action);
+  function handleViewSelect(view: AxisViewName): void {
+    experienceRef.current?.camera.controls.snapToView(view);
   }
 
   return (

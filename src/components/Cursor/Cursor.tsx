@@ -1,72 +1,62 @@
 import { JSX, useImperativeHandle, useRef } from "react";
 
-import { detectPlatform, type Platform } from "@/utils/dom/platform";
-import cursorMac from "@assets/cursors/cursor-mac.svg";
-import cursorUbuntu from "@assets/cursors/cursor-ubuntu.svg";
-import cursorWindows from "@assets/cursors/cursor-windows.png";
+import { CURSOR_IMAGES, detectPlatform } from "@lib/blender-controls";
+import type { CursorImage, VirtualCursorHandle } from "@lib/blender-controls";
 
-import "./Cursor.scss";
-
-export type CursorHandle = {
-  show: (x: number, y: number) => void;
-  hide: () => void;
-  setPosition: (x: number, y: number) => void;
-};
+export type CursorHandle = VirtualCursorHandle;
 
 type CursorProps = {
   ref?: React.Ref<CursorHandle>;
 };
 
-const CURSOR_SRC_BY_PLATFORM: Record<Platform, string> = {
-  windows: cursorWindows,
-  mac: cursorMac,
-  ubuntu: cursorUbuntu,
-};
-
 // * Same for the whole session, so there's no need to redetect it per instance.
-const platform: Platform = detectPlatform();
+const { src, modifier }: CursorImage = CURSOR_IMAGES[detectPlatform()];
 
 /**
- * Stand-in for the real OS cursor while Pointer Lock hides it, so Blender-style wrap-around drag
- * (the cursor teleports to the opposite screen edge instead of clamping at it) has something
- * visible to do the wrapping. Picks the asset matching the user's OS so it still reads as a
- * native cursor instead of a demo artifact.
+ * React twin of the lib's built-in virtual cursor: stands in for the OS cursor that Pointer Lock
+ * hides, so the wrap-around drag has something visible. Same image and `bc-cursor` classes, styled
+ * by `blender-controls.css`.
  */
 function Cursor({ ref }: CursorProps): JSX.Element {
   const elementRef = useRef<HTMLImageElement>(null);
 
   useImperativeHandle(ref, () => ({
     show: (x, y) => {
-      const element: HTMLImageElement | null = elementRef.current;
+      const { current: element } = elementRef;
       if (!element) return;
 
-      element.classList.remove("cursor--hidden");
-      element.style.setProperty("--_x", `${x}px`);
-      element.style.setProperty("--_y", `${y}px`);
+      element.hidden = false;
+      setCursorPosition(element, x, y);
     },
     hide: () => {
-      elementRef.current?.classList.add("cursor--hidden");
-    },
-    setPosition: (x, y) => {
-      const element: HTMLImageElement | null = elementRef.current;
+      const { current: element } = elementRef;
       if (!element) return;
 
-      element.style.setProperty("--_x", `${x}px`);
-      element.style.setProperty("--_y", `${y}px`);
+      element.hidden = true;
+    },
+    setPosition: (x, y) => {
+      const { current: element } = elementRef;
+      if (!element) return;
+
+      setCursorPosition(element, x, y);
     },
   }));
-
-  const platformClass: string =
-    platform === "windows" ? "cursor--windows" : "cursor--vector";
 
   return (
     <img
       ref={elementRef}
-      className={`cursor cursor--hidden ${platformClass}`}
-      src={CURSOR_SRC_BY_PLATFORM[platform]}
+      className={`bc-cursor bc-cursor--${modifier}`}
+      src={src}
       alt=""
+      hidden
     />
   );
+}
+
+function setCursorPosition(element: HTMLImageElement, x: number, y: number): void {
+  const { style } = element;
+  style.setProperty("--bc-cursor-x", `${x}px`);
+  style.setProperty("--bc-cursor-y", `${y}px`);
 }
 
 export default Cursor;

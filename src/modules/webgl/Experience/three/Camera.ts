@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
+import { BlenderControls } from "@lib/blender-controls";
 import Experience, {
   Destroyable,
   Resizable,
@@ -10,7 +10,6 @@ import Experience, {
 import { WebStorage } from "@lephenix47/webstorage-utility";
 import Debounce from "@/utils/classes/debounce";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type CameraDebounceSaveState = {
   position: THREE.Vector3Like;
@@ -43,9 +42,8 @@ class Camera implements Resizable, Updatable, Destroyable {
   } as const;
 
   private readonly experience: Experience | null;
-  private readonly keyBindings: KeyBindings;
 
-  public controls: BlenderOrbitControls;
+  public controls: BlenderControls;
 
   private perspectiveCamera: THREE.PerspectiveCamera;
   private orthographicCamera: THREE.OrthographicCamera;
@@ -91,17 +89,11 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    const keyBindings = KeyBindings.instance;
-    if (!keyBindings) throw new Error("KeyBindings instance not found");
-    this.keyBindings = keyBindings;
-
     this.setPerspectiveCamera();
     this.setOrthographicCamera();
 
     this.instance = this.perspectiveCamera;
     this.setControls();
-
-    this.keyBindings.on(InputAction.ToggleProjection, this.onToggleProjection);
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
@@ -153,19 +145,15 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private setControls(): void {
-    const controls = new BlenderOrbitControls(
-      this.instance,
-      this.canvas,
-      this.setPerspective,
-    );
+    const controls = new BlenderControls(this.instance, this.canvas);
     controls.enableDamping = false;
+    // ? The controls ask (Numpad 5, Auto Perspective), the camera swap stays here.
+    controls.addEventListener("projectionchange", ({ isPerspective }) =>
+      this.setPerspective(isPerspective),
+    );
 
     this.controls = controls;
   }
-
-  private readonly onToggleProjection = (): void => {
-    this.setPerspective(!this.isPerspective);
-  };
 
   /** Switches to the perspective (`true`) or orthographic (`false`) camera. */
   public readonly setPerspective = (isPerspective: boolean): void => {
@@ -234,7 +222,6 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public destroy(): void {
-    this.keyBindings.off(InputAction.ToggleProjection);
     this.cleanupPersistence?.();
     this.controls.dispose();
   }
