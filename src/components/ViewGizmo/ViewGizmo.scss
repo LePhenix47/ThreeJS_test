@@ -17,12 +17,6 @@
   border-radius: 50%;
   user-select: none;
 
-  &:hover {
-    --_label-color: var(--color-black-100);
-
-    background-color: var(--color-white-10);
-  }
-
   &__axis {
     // ? --_x/--_y/--_z come from ViewGizmo.tsx. Screen Y points down, view Y points up.
     --_screen-x: calc(var(--_x, 0) * var(--_axis-length));
@@ -91,10 +85,6 @@
     translate: calc(var(--_screen-x) - 50%) calc(var(--_screen-y) - 50%);
     scale: calc(1 + var(--_z, 0) * 0.08);
 
-    &:hover {
-      --_label-color: var(--color-white-100);
-    }
-
     &--negative {
       background-color: color-mix(in srgb, var(--_faded-color) 25%, var(--color-viewport-bg));
       box-shadow: inset 0 0 0 var(--_ring-width) var(--_faded-color);
@@ -102,19 +92,40 @@
     }
   }
 
-  &__bubble--negative:hover,
-  &__axis--facing &__bubble--negative {
+  // * ─── States ───
+  // ? Everything above is the idle gizmo. Each block below is one state and everything it changes.
+
+  // ? Pointer over the gizmo: backdrop circle shows, labels darken.
+  &:hover {
+    --_label-color: var(--color-black-100);
+
+    background-color: var(--color-white-10);
+  }
+
+  // ? Pointer over a bubble: brighter label, negative bubbles reveal their "-X" label.
+  &__bubble:hover {
+    --_label-color: var(--color-white-100);
+  }
+
+  &__bubble--negative:hover {
     color: var(--color-white-80);
   }
 
+  // ? Camera looks straight down an axis (set by ViewGizmo.tsx): negative lines show.
   &--aligned &__line--negative {
     display: flex;
+  }
+
+  // ? Axis pointing at the camera: its negative bubble shows its label.
+  &__axis--facing &__bubble--negative {
+    color: var(--color-white-80);
   }
 
   &__axis--facing &__bubble {
     // box-shadow: inset 0 0 0 var(--_ring-width) color-mix(in srgb, var(--color-white-100) 50%, var(--_color));
   }
 
+  // ? Axis pointing away from the camera: its bubble hides behind the facing one.
   &__axis--behind &__bubble {
     opacity: 0;
   }
