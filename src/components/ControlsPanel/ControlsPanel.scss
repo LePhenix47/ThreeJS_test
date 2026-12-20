@@ -63,6 +63,19 @@
     }
   }
 
+  // ? Styled label around a hidden file input, the native one can't be restyled.
+  &__file {
+    padding: 2px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-secondary);
+    cursor: pointer;
+  }
+
+  &__file-input {
+    display: none;
+  }
+
   &__unbind {
     padding: 0 4px;
     border: none;

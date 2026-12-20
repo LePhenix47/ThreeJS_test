@@ -9,6 +9,7 @@ import "./ThreeScene.scss";
 import Experience from "@modules/webgl/Experience/Experience";
 
 import ControlsPanel from "@components/ControlsPanel/ControlsPanel";
+import type { CursorImages } from "@components/ControlsPanel/ControlsPanel";
 import Cursor from "@components/Cursor/Cursor";
 import type { CursorHandle } from "@components/Cursor/Cursor";
 import ViewGizmo from "@components/ViewGizmo/ViewGizmo";
@@ -24,6 +25,8 @@ type ThreeSceneProps = {
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   // ? State, not only the ref, so the panel renders once the controls exist.
   const [controls, setControls] = useState<BlenderControls | null>(null);
+  // ? Lives here because the panel edits it and the cursor shows it.
+  const [cursorImages, setCursorImages] = useState<CursorImages>({});
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cursorHandleRef = useRef<CursorHandle>(null);
   const viewGizmoHandleRef = useRef<ViewGizmoHandle>(null);
@@ -105,9 +108,15 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
   return (
     <>
       <canvas ref={canvasRef} className={`three-scene ${className}`}></canvas>
-      <Cursor ref={cursorHandleRef} />
+      <Cursor ref={cursorHandleRef} src={cursorImages} />
       <ViewGizmo ref={viewGizmoHandleRef} onSelect={handleViewSelect} />
-      {controls && <ControlsPanel controls={controls} />}
+      {controls && (
+        <ControlsPanel
+          controls={controls}
+          cursorImages={cursorImages}
+          onCursorImagesChange={setCursorImages}
+        />
+      )}
     </>
   );
 }
