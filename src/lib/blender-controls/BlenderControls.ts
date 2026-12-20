@@ -10,6 +10,7 @@ import MiddleDragNavigator from "./features/MiddleDragNavigator";
 import type { SnapSettings } from "./features/AxisViewSnapper";
 import type { DragSettings } from "./features/MiddleDragNavigator";
 import ProjectionSwitcher from "./features/ProjectionSwitcher";
+import type { ProjectionCameras } from "./features/ProjectionSwitcher";
 import WalkController from "./features/WalkController";
 import type { WalkSettings } from "./features/WalkController";
 import KeyBindings from "./KeyBindings";
@@ -44,6 +45,14 @@ export type BlenderControlsOptions = Partial<{
    * `projectionchange` and leaves the swap to you.
    */
   manageProjection: boolean;
+  /**
+   * Your own counterpart camera for `manageProjection`, e.g. an ortho camera with other near/far
+   * or layers. Left out, it gets created with the main camera's near/far. The lib still sizes the
+   * ortho frustum on each switch, so the view keeps its size.
+   */
+  orthographicCamera: THREE.OrthographicCamera;
+  /** Same as `orthographicCamera`, for apps that start with an orthographic camera. */
+  perspectiveCamera: THREE.PerspectiveCamera;
   /**
    * Built-in DOM cursor shown during pointer-locked drags, unless `attachCursor` gave another one.
    * `true` picks the OS-looking image, `false` shows none, `{ src }` uses your own: one URL for
@@ -103,6 +112,16 @@ class BlenderControls extends OrbitControls {
   // ? For measuring the frame time when `update()` gets no delta.
   private lastUpdateTime: number | null = null;
 
+  /** The perspective camera `manageProjection` switches to, `null` when it's off. Tweak it freely. */
+  public get perspectiveCamera(): THREE.PerspectiveCamera | null {
+    return this.projectionSwitcher?.perspective ?? null;
+  }
+
+  /** The orthographic camera `manageProjection` switches to, `null` when it's off. Its frustum is resized on each switch. */
+  public get orthographicCamera(): THREE.OrthographicCamera | null {
+    return this.projectionSwitcher?.orthographic ?? null;
+  }
+
   /** True unless the active camera is orthographic. */
   // ? The camera only knows its type, OrbitControls is typed for any `Camera`.
   public get isPerspective(): boolean {
@@ -124,6 +143,8 @@ class BlenderControls extends OrbitControls {
       drag = {},
       autoPerspective = defaults.autoPerspective,
       manageProjection = defaults.manageProjection,
+      orthographicCamera,
+      perspectiveCamera,
       virtualCursor = defaults.virtualCursor,
     } = options;
 
@@ -157,6 +178,7 @@ class BlenderControls extends OrbitControls {
     this.projectionSwitcher = BlenderControls.createProjectionSwitcher(
       object,
       manageProjection,
+      { orthographicCamera, perspectiveCamera },
     );
 
     this.keyBindings.on("toggleProjection", this.onToggleProjection);
@@ -284,6 +306,7 @@ class BlenderControls extends OrbitControls {
   private static createProjectionSwitcher(
     camera: THREE.Camera,
     manageProjection: boolean,
+    cameras: ProjectionCameras,
   ): ProjectionSwitcher | null {
     if (!manageProjection) return null;
 
@@ -294,7 +317,7 @@ class BlenderControls extends OrbitControls {
       return null;
     }
 
-    return new ProjectionSwitcher(camera);
+    return new ProjectionSwitcher(camera, cameras);
   }
 
   private onToggleProjection = (): void => {

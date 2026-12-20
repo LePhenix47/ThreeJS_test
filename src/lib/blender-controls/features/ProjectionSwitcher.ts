@@ -2,6 +2,12 @@ import * as THREE from "three";
 
 type ProjectionCamera = THREE.PerspectiveCamera | THREE.OrthographicCamera;
 
+/** Cameras the app brings itself. The missing one is created with the main camera's near/far. */
+export type ProjectionCameras = Partial<{
+  perspectiveCamera: THREE.PerspectiveCamera;
+  orthographicCamera: THREE.OrthographicCamera;
+}>;
+
 /**
  * Blender's Numpad 5 without any work on the app's side: keeps a perspective and an orthographic
  * camera, and swaps between them so the view looks the same size at the moment of switching.
@@ -13,16 +19,23 @@ class ProjectionSwitcher {
     fallbackFov: 50,
   } as const;
 
-  private readonly perspective: THREE.PerspectiveCamera;
-  private readonly orthographic: THREE.OrthographicCamera;
+  public readonly perspective: THREE.PerspectiveCamera;
+  public readonly orthographic: THREE.OrthographicCamera;
 
-  /** The camera the app gave, plus its counterpart, created here with the same near/far. */
-  constructor(camera: ProjectionCamera) {
+  /**
+   * `camera` is the one the app starts with. Its counterpart is the one passed in if any, else it
+   * gets created here with the same near/far.
+   */
+  constructor(
+    camera: ProjectionCamera,
+    { perspectiveCamera, orthographicCamera }: ProjectionCameras = {},
+  ) {
     const { near, far } = camera;
 
     if (camera instanceof THREE.PerspectiveCamera) {
       this.perspective = camera;
-      this.orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, near, far);
+      this.orthographic =
+        orthographicCamera ?? new THREE.OrthographicCamera(-1, 1, 1, -1, near, far);
       return;
     }
 
@@ -31,7 +44,8 @@ class ProjectionSwitcher {
     const { fallbackFov } = ProjectionSwitcher.CONFIG;
 
     this.orthographic = camera;
-    this.perspective = new THREE.PerspectiveCamera(fallbackFov, aspect, near, far);
+    this.perspective =
+      perspectiveCamera ?? new THREE.PerspectiveCamera(fallbackFov, aspect, near, far);
   }
 
   /**
