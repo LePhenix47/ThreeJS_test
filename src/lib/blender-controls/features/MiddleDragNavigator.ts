@@ -1,4 +1,4 @@
-import { Camera, MathUtils, MOUSE, Vector3 } from "three";
+import * as THREE from "three";
 
 import type VirtualCursor from "../cursor/VirtualCursor";
 import type KeyBindings from "../KeyBindings";
@@ -15,8 +15,8 @@ export type DragSettings = {
 
 type MiddleDragHost = {
   readonly domElement: HTMLElement | SVGElement | null;
-  readonly object: Camera;
-  readonly target: Vector3;
+  readonly object: THREE.Camera;
+  readonly target: THREE.Vector3;
   rotateSpeed: number;
   zoomSpeed: number;
   enabled: boolean;
@@ -66,7 +66,7 @@ class MiddleDragNavigator extends PointerLockFeature {
     return this.host.domElement;
   }
 
-  private get camera(): Camera {
+  private get camera(): THREE.Camera {
     return this.host.object;
   }
 
@@ -94,7 +94,7 @@ class MiddleDragNavigator extends PointerLockFeature {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== MOUSE.MIDDLE) return;
+    if (event.button !== THREE.MOUSE.MIDDLE) return;
 
     const { domElement } = this;
     if (!domElement || !this.host.enabled || this.dragMode) return;
@@ -208,7 +208,7 @@ class MiddleDragNavigator extends PointerLockFeature {
 
     const { clientHeight } = domElement;
     const { rotateSpeed } = this.host;
-    const fullTurn: number = MathUtils.degToRad(360);
+    const fullTurn: number = THREE.MathUtils.degToRad(360);
 
     this.host.rotateLeft((fullTurn * movementX * rotateSpeed) / clientHeight);
     this.host.rotateUp((fullTurn * movementY * rotateSpeed) / clientHeight);
@@ -241,7 +241,7 @@ class MiddleDragNavigator extends PointerLockFeature {
     const { target } = this.host;
     const { position } = this.camera;
 
-    const forward: Vector3 = new Vector3()
+    const forward: THREE.Vector3 = new THREE.Vector3()
       .subVectors(target, position)
       .normalize();
     const amount: number =

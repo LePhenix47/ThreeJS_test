@@ -1,11 +1,11 @@
-import { Camera, Euler, MathUtils, MOUSE, Vector3 } from "three";
+import * as THREE from "three";
 
 import type KeyBindings from "../KeyBindings";
 import PointerLockFeature from "./PointerLockFeature";
 
 type WalkHost = {
-  readonly object: Camera;
-  target: Vector3;
+  readonly object: THREE.Camera;
+  target: THREE.Vector3;
   readonly domElement: HTMLElement | SVGElement | null;
   enabled: boolean;
   getDistance(): number;
@@ -29,7 +29,7 @@ class WalkController extends PointerLockFeature {
     // ? Blender also steps the speed by 1.1 per press.
     defaults: { speed: 4, speedStep: 1.1, lookSensitivity: 0.0025 } satisfies WalkSettings,
     // ? Just short of straight up/down, where yaw and pitch stop being distinguishable.
-    maxPitch: MathUtils.degToRad(90) - 0.01,
+    maxPitch: THREE.MathUtils.degToRad(90) - 0.01,
   } as const;
 
   private active = false;
@@ -38,7 +38,7 @@ class WalkController extends PointerLockFeature {
   private pitch = 0;
 
   // ? Saved on entry, to restore on cancel and to place the orbit target on confirm.
-  private readonly preWalkPosition = new Vector3();
+  private readonly preWalkPosition = new THREE.Vector3();
   private preWalkDistance = 0;
   // ? Esc, focus loss and the toggle key don't click, they keep the position like a left click.
   private keepWalkedPosition = true;
@@ -54,7 +54,7 @@ class WalkController extends PointerLockFeature {
     return this.host.domElement;
   }
 
-  private get camera(): Camera {
+  private get camera(): THREE.Camera {
     return this.host.object;
   }
 
@@ -107,24 +107,24 @@ class WalkController extends PointerLockFeature {
     const { lookSensitivity } = this.settings;
 
     this.yaw -= movementX * lookSensitivity;
-    this.pitch = MathUtils.clamp(
+    this.pitch = THREE.MathUtils.clamp(
       this.pitch - movementY * lookSensitivity,
       -maxPitch,
       maxPitch,
     );
 
     this.camera.quaternion.setFromEuler(
-      new Euler(this.pitch, this.yaw, 0, "YXZ"),
+      new THREE.Euler(this.pitch, this.yaw, 0, "YXZ"),
     );
   };
 
   /** Left click confirms, right click cancels, middle click does nothing (Blender's convention). */
   private onPointerDown = (event: PointerEvent): void => {
     const { button } = event;
-    if (button === MOUSE.MIDDLE) return;
+    if (button === THREE.MOUSE.MIDDLE) return;
 
     event.preventDefault();
-    this.keepWalkedPosition = button === MOUSE.LEFT;
+    this.keepWalkedPosition = button === THREE.MOUSE.LEFT;
     document.exitPointerLock();
   };
 
@@ -147,7 +147,7 @@ class WalkController extends PointerLockFeature {
     this.preWalkDistance = this.host.getDistance();
     this.keepWalkedPosition = true;
 
-    const { x, y } = new Euler().setFromQuaternion(
+    const { x, y } = new THREE.Euler().setFromQuaternion(
       this.camera.quaternion,
       "YXZ",
     );
@@ -178,7 +178,7 @@ class WalkController extends PointerLockFeature {
     }
 
     // ? Moves the orbit target in front of the camera, or the next orbit would jump back to the old one.
-    const forward: Vector3 = new Vector3(0, 0, -1).applyQuaternion(
+    const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyQuaternion(
       this.camera.quaternion,
     );
     this.host.target
@@ -201,14 +201,14 @@ class WalkController extends PointerLockFeature {
     const isMovingLeft: boolean = keyBindings.isHeld("moveLeft");
 
     // ? Forward follows the pitch too (looking up and walking forward climbs), strafing stays level.
-    const forward: Vector3 = new Vector3(0, 0, -1).applyEuler(
-      new Euler(pitch, yaw, 0, "YXZ"),
+    const forward: THREE.Vector3 = new THREE.Vector3(0, 0, -1).applyEuler(
+      new THREE.Euler(pitch, yaw, 0, "YXZ"),
     );
-    const right: Vector3 = new Vector3(1, 0, 0).applyEuler(
-      new Euler(0, yaw, 0, "YXZ"),
+    const right: THREE.Vector3 = new THREE.Vector3(1, 0, 0).applyEuler(
+      new THREE.Euler(0, yaw, 0, "YXZ"),
     );
 
-    const moveDirection = new Vector3();
+    const moveDirection = new THREE.Vector3();
     if (isMovingForward) moveDirection.add(forward);
     if (isMovingBack) moveDirection.sub(forward);
     if (isMovingRight) moveDirection.add(right);

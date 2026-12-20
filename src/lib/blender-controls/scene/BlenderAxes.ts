@@ -1,14 +1,4 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  LineSegments,
-  NoColorSpace,
-  ShaderMaterial,
-  Uniform,
-  Vector3,
-} from "three";
-import type { Camera } from "three";
+import * as THREE from "three";
 
 import type { SideViewAxis } from "../types";
 import { fragmentShader, vertexShader } from "./shaders/blender-axes";
@@ -24,9 +14,9 @@ export type BlenderAxesOptions = Partial<{
 }>;
 
 type BlenderAxesUniforms = {
-  uFadeDistance: Uniform<number>;
-  uCameraForward: Uniform<Vector3>;
-  uIsSideView: Uniform<boolean>;
+  uFadeDistance: THREE.Uniform<number>;
+  uCameraForward: THREE.Uniform<THREE.Vector3>;
+  uIsSideView: THREE.Uniform<boolean>;
 };
 
 /** Index of each axis line's first vertex in the position/color buffers. */
@@ -40,7 +30,7 @@ enum AxisVertexOffset {
  * Blender's colored world axes: infinite-looking X/Y/Z lines that fade with distance and viewing
  * angle like Blender's overlay. Add it to the scene and call `update()` every frame.
  */
-class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
+class BlenderAxes extends THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> {
   public static readonly CONFIG = {
     defaults: {
       colorX: "#ff3653",
@@ -62,8 +52,8 @@ class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
    * Parses a hex color without three's sRGB-to-linear conversion. The shader writes the color
    * straight out with no output encoding, so the buffer must already hold display values.
    */
-  private static toDisplayColor(hex: string): Color {
-    return new Color().setStyle(hex, NoColorSpace);
+  private static toDisplayColor(hex: string): THREE.Color {
+    return new THREE.Color().setStyle(hex, THREE.NoColorSpace);
   }
 
   constructor(options: BlenderAxesOptions = {}) {
@@ -91,7 +81,7 @@ class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
     colorX: string,
     colorY: string,
     colorZ: string,
-  ): BufferGeometry {
+  ): THREE.BufferGeometry {
     const { r: rx, g: gx, b: bx } = BlenderAxes.toDisplayColor(colorX);
     const { r: rz, g: gz, b: bz } = BlenderAxes.toDisplayColor(colorZ);
     const { r: ry, g: gy, b: by } = BlenderAxes.toDisplayColor(colorY);
@@ -112,22 +102,22 @@ class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
     // ? 1 = floor line fade, -1 = vertical line fade (grazing term flipped in the shader).
     const fade = new Float32Array([1, 1, 1, 1, -1, -1]);
 
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new BufferAttribute(positions, 3));
-    geometry.setAttribute("color", new BufferAttribute(colors, 3));
-    geometry.setAttribute("fade", new BufferAttribute(fade, 1));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute("fade", new THREE.BufferAttribute(fade, 1));
 
     return geometry;
   }
 
-  private static createMaterial(): ShaderMaterial {
+  private static createMaterial(): THREE.ShaderMaterial {
     const uniforms: BlenderAxesUniforms = {
-      uFadeDistance: new Uniform(0),
-      uCameraForward: new Uniform(new Vector3()),
-      uIsSideView: new Uniform(false),
+      uFadeDistance: new THREE.Uniform(0),
+      uCameraForward: new THREE.Uniform(new THREE.Vector3()),
+      uIsSideView: new THREE.Uniform(false),
     };
 
-    return new ShaderMaterial({
+    return new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
       uniforms,
@@ -143,7 +133,7 @@ class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
   public setAxisColor(axis: "x" | "y" | "z", hex: string): void {
     const vertexOffset: AxisVertexOffset = AxisVertexOffset[axis];
     const { r, g, b } = BlenderAxes.toDisplayColor(hex);
-    const colorAttribute = this.geometry.attributes.color as BufferAttribute;
+    const colorAttribute = this.geometry.attributes.color as THREE.BufferAttribute;
 
     colorAttribute.setXYZ(vertexOffset, r, g, b);
     colorAttribute.setXYZ(vertexOffset + 1, r, g, b);
@@ -172,7 +162,7 @@ class BlenderAxes extends LineSegments<BufferGeometry, ShaderMaterial> {
   }
 
   /** Feeds the fade the camera's direction and orbit distance, call it every frame. */
-  public update(camera: Camera, orbitDistance: number): void {
+  public update(camera: THREE.Camera, orbitDistance: number): void {
     const { uCameraForward, uFadeDistance } = this.uniforms;
 
     camera.getWorldDirection(uCameraForward.value);

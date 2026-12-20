@@ -1,4 +1,4 @@
-import { MathUtils } from "three";
+import * as THREE from "three";
 
 import type KeyBindings from "../KeyBindings";
 import type { BlenderAction } from "../KeyBindings";
@@ -79,9 +79,9 @@ class AxisViewSnapper {
       polar: this.host.getPolarAngle(),
       azimuth: this.host.getAzimuthalAngle(),
     };
-    const targetAzimuth: number = MathUtils.degToRad(azimuthDeg);
+    const targetAzimuth: number = THREE.MathUtils.degToRad(azimuthDeg);
     const to: SphericalAngles = {
-      polar: MathUtils.degToRad(polarDeg),
+      polar: THREE.MathUtils.degToRad(polarDeg),
       // ? Goes the short way around, 350° to 10° turns 20° instead of 340°.
       azimuth: from.azimuth + shortestAngleDelta(from.azimuth, targetAzimuth),
     };
@@ -101,8 +101,8 @@ class AxisViewSnapper {
       duration > 0 ? Math.min(elapsedSeconds / duration, 1) : 1;
     const eased: number = easeOutCubic(progress);
 
-    const polar: number = MathUtils.lerp(from.polar, to.polar, eased);
-    const azimuth: number = MathUtils.lerp(from.azimuth, to.azimuth, eased);
+    const polar: number = THREE.MathUtils.lerp(from.polar, to.polar, eased);
+    const azimuth: number = THREE.MathUtils.lerp(from.azimuth, to.azimuth, eased);
 
     // ? OrbitControls only rotates by relative amounts, so each frame applies the step since the last one.
     this.host.rotateUp(applied.polar - polar);

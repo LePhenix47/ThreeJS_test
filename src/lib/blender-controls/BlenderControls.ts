@@ -1,5 +1,4 @@
-import { Camera, Vector3 } from "three";
-import type { EventDispatcher, EventListener } from "three";
+import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { OrbitControlsEventMap } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -81,7 +80,7 @@ class BlenderControls extends OrbitControls {
 
   private viewGizmo: ViewGizmoHandle | null = null;
   private sideViewAxis: SideViewAxis | null = null;
-  private readonly viewDirection = new Vector3();
+  private readonly viewDirection = new THREE.Vector3();
 
   // ? The camera only knows its type, OrbitControls is typed for any `Camera`.
   private get isPerspective(): boolean {
@@ -89,7 +88,7 @@ class BlenderControls extends OrbitControls {
   }
 
   constructor(
-    object: Camera,
+    object: THREE.Camera,
     domElement: HTMLElement | SVGElement | null,
     options: BlenderControlsOptions = {},
   ) {
@@ -269,7 +268,7 @@ class BlenderControls extends OrbitControls {
     type: T,
     data: Omit<BlenderControlsEventMap[T], "type">,
   ): void {
-    const dispatcher = this as unknown as EventDispatcher<BlenderControlsEventMap>;
+    const dispatcher = this as unknown as THREE.EventDispatcher<BlenderControlsEventMap>;
     dispatcher.dispatchEvent({ type, ...data } as never);
   }
 }
@@ -278,11 +277,11 @@ class BlenderControls extends OrbitControls {
 interface BlenderControls {
   addEventListener<T extends BlenderControlsEventType>(
     type: T,
-    listener: EventListener<BlenderControlsEventMap[T], T, this>,
+    listener: THREE.EventListener<BlenderControlsEventMap[T], T, this>,
   ): void;
   removeEventListener<T extends BlenderControlsEventType>(
     type: T,
-    listener: EventListener<BlenderControlsEventMap[T], T, this>,
+    listener: THREE.EventListener<BlenderControlsEventMap[T], T, this>,
   ): void;
 }
 

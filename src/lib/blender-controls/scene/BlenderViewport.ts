@@ -1,4 +1,4 @@
-import type { ColorRepresentation, Scene, Vector3Like } from "three";
+import type * as THREE from "three";
 
 import type BlenderControls from "../BlenderControls";
 import type { SideViewAxis } from "../types";
@@ -11,10 +11,10 @@ import BlenderGrid from "./BlenderGrid";
 import type { BlenderGridOptions } from "./BlenderGrid";
 
 type ViewportTargets = {
-  scene: Scene;
+  scene: THREE.Scene;
   controls: BlenderControls;
   /** Gets Blender's background as clear color. Leave it out to keep your own. */
-  renderer?: { setClearColor(color: ColorRepresentation): void };
+  renderer?: { setClearColor(color: THREE.ColorRepresentation): void };
 };
 
 export type BlenderViewportOptions = Partial<{
@@ -45,7 +45,7 @@ class BlenderViewport {
   public readonly axes: BlenderAxes;
   public readonly fog: BlenderFog;
 
-  private readonly scene: Scene;
+  private readonly scene: THREE.Scene;
   private readonly controls: BlenderControls;
   private readonly renderer: ViewportTargets["renderer"] | null;
 
@@ -93,7 +93,7 @@ class BlenderViewport {
   }
 
   /** Moves the grid and axes origin, e.g. onto a floor. */
-  public setPosition({ x, y, z }: Vector3Like): void {
+  public setPosition({ x, y, z }: THREE.Vector3Like): void {
     const { gridLift, axesLift } = this;
 
     this.grid.position.set(x, y + gridLift, z);

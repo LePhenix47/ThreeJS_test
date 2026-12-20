@@ -1,4 +1,4 @@
-import type { Quaternion } from "three";
+import type * as THREE from "three";
 
 import type { AxisViewName, ViewGizmoHandle } from "../types";
 import { htmlToElement } from "../utils";
@@ -66,7 +66,7 @@ class ViewGizmo implements ViewGizmoHandle {
   }
 
   /** Rotates the gizmo to match the camera, the controls call it every frame. */
-  public setOrientation(cameraQuaternion: Quaternion): void {
+  public setOrientation(cameraQuaternion: THREE.Quaternion): void {
     this.facingId = null;
 
     for (const { gizmoAxis, x, y, z, isFacing, isBehind } of projectGizmoAxes(cameraQuaternion)) {

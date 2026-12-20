@@ -1,5 +1,4 @@
-import { Fog, Uniform } from "three";
-import type { MeshStandardMaterial } from "three";
+import * as THREE from "three";
 
 import { BLENDER_VIEWPORT_COLOR } from "../utils";
 
@@ -20,7 +19,7 @@ export type BlenderFogOptions = Partial<{
  * Blender's falloff instead of three's linear one. `LineBasicMaterial`s (grid) use it as is,
  * `applyTo` patches other materials to the Blender curve.
  */
-class BlenderFog extends Fog {
+class BlenderFog extends THREE.Fog {
   public static readonly CONFIG = {
     defaults: {
       color: BLENDER_VIEWPORT_COLOR,
@@ -35,7 +34,7 @@ class BlenderFog extends Fog {
   } as const;
 
   /** Shared by every material patched with `applyTo`, so one change updates them all. */
-  private readonly falloffExponent = new Uniform(2);
+  private readonly falloffExponent = new THREE.Uniform(2);
 
   constructor(options: BlenderFogOptions = {}) {
     const { color, start, depth, falloff } = {
@@ -65,7 +64,7 @@ class BlenderFog extends Fog {
   }
 
   /** Patches `material`'s fog to Blender's falloff curve. Call once per material. */
-  public applyTo(material: MeshStandardMaterial): void {
+  public applyTo(material: THREE.MeshStandardMaterial): void {
     material.fog = true;
 
     const previousOnBeforeCompile = material.onBeforeCompile;
