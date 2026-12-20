@@ -3,13 +3,8 @@ import Experience, {
   Updatable,
 } from "@modules/webgl/Experience/Experience";
 import Environment from "./Environment";
-import BlenderFog from "./BlenderFog";
-import BlenderAxes from "./BlenderAxes";
-import BlenderGrid from "./BlenderGrid";
-import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
-import type { SideViewAxis } from "./types/view-axis";
+import { BlenderViewport } from "three-blender-controls";
 
 type WorldState = {
   helpersPosX: number;
@@ -21,21 +16,13 @@ type WorldState = {
 class World implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "world-gui-state",
-    gridHelper: {
-      yShift: 0.01, // ? To avoid z fighting with the floor
-    },
-    axisHelper: {
-      yShift: 0.02, // ? To avoid z fighting with the grid
-    },
   } as const;
 
   private readonly experience: Experience | null;
   public environment?: Environment;
-  public fog?: BlenderFog;
-  public blenderAxes?: BlenderAxes;
-  public blenderGrid?: BlenderGrid;
+  // ? Blender's grid, axes and mist. Follows the controls by itself (fades, ortho side views).
+  public viewport: BlenderViewport;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
-  private readonly viewDirection = new THREE.Vector3();
 
   private readonly DEBUG_DEFAULTS: WorldState = {
     helpersPosX: 0,
@@ -51,15 +38,20 @@ class World implements Updatable, Destroyable {
     return this.experience!.camera;
   }
 
+  private get scene() {
+    return this.experience!.scene;
+  }
+
   constructor() {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    const fog = new BlenderFog();
-    this.fog = fog;
     this.environment = new Environment();
-    this.blenderAxes = new BlenderAxes();
-    this.blenderGrid = new BlenderGrid();
+    // ? No renderer passed: `Environment` keeps owning the clear color.
+    this.viewport = new BlenderViewport({
+      scene: this.scene,
+      controls: this.camera.controls,
+    });
     this.updateHelpersPositions();
 
     if (this.debug?.isActive) {
@@ -76,11 +68,8 @@ class World implements Updatable, Destroyable {
       helpersPosZ: z,
     } = this.guiRegistry?.state || this.DEBUG_DEFAULTS;
 
-    const { yShift: gridYShift } = World.CONFIG.gridHelper;
-    const { yShift: axisYShift } = World.CONFIG.axisHelper;
-
-    this.blenderGrid?.setPosition(new THREE.Vector3(x, y + gridYShift, z));
-    this.blenderAxes?.setPosition(new THREE.Vector3(x, y + axisYShift, z));
+    // ? The viewport lifts the grid and axes a hair above this point itself, against z-fighting.
+    this.viewport.setPosition({ x, y, z });
   };
 
   private addDebugFolders(): void {
@@ -123,31 +112,12 @@ class World implements Updatable, Destroyable {
     registry.bind("helpersPosZ", this.updateHelpersPositions);
   }
 
-  /** World axis the camera looks along in an orthographic side view, `null` in any other view. */
-  private getSideViewAxis(): SideViewAxis | null {
-    const { instance } = this.camera;
-    if (!(instance instanceof THREE.OrthographicCamera)) return null;
-
-    const { axisAlignedThreshold } = BlenderOrbitControls.CONFIG;
-    const { x, z } = instance.getWorldDirection(this.viewDirection);
-    if (Math.abs(x) > axisAlignedThreshold) return "x";
-    if (Math.abs(z) > axisAlignedThreshold) return "z";
-
-    return null;
-  }
-
-  public update(): void {
-    const sideViewAxis: SideViewAxis | null = this.getSideViewAxis();
-    this.blenderGrid?.setSideViewAxis(sideViewAxis);
-    this.blenderAxes?.setSideViewAxis(sideViewAxis);
-    this.blenderAxes?.update();
-  }
+  // ? The viewport follows the controls by itself, nothing to do per frame yet.
+  public update(): void {}
 
   public destroy(): void {
     this.environment?.destroy();
-    this.fog?.destroy();
-    this.blenderAxes?.destroy();
-    this.blenderGrid?.destroy();
+    this.viewport.dispose();
     this.guiRegistry?.dispose();
   }
 }

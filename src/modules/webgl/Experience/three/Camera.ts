@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import BlenderOrbitControls from "@modules/webgl/Experience/three/controls/BlenderOrbitControls";
+import { BlenderControls } from "three-blender-controls";
 import Experience, {
   Destroyable,
   Resizable,
@@ -10,7 +10,6 @@ import Experience, {
 import { WebStorage } from "@lephenix47/webstorage-utility";
 import Debounce from "@/utils/classes/debounce";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import KeyBindings, { InputAction } from "@utils/classes/key-bindings";
 
 type CameraDebounceSaveState = {
   position: THREE.Vector3Like;
@@ -43,14 +42,10 @@ class Camera implements Resizable, Updatable, Destroyable {
   } as const;
 
   private readonly experience: Experience | null;
-  private readonly keyBindings: KeyBindings;
 
-  public controls: BlenderOrbitControls;
+  public controls: BlenderControls;
 
   private perspectiveCamera: THREE.PerspectiveCamera;
-  private orthographicCamera: THREE.OrthographicCamera;
-
-  public instance: THREE.PerspectiveCamera | THREE.OrthographicCamera;
 
   private cleanupPersistence: (() => void) | null = null;
 
@@ -75,33 +70,18 @@ class Camera implements Resizable, Updatable, Destroyable {
     return this.experience!.time;
   }
 
-  private get isPerspective(): boolean {
-    return this.instance === this.perspectiveCamera;
-  }
-
-  private static halfHeightForDistance(distance: number): number {
-    const { fov } = Camera.CONFIG;
-
-    const cameraForwardAxisCenter: number = THREE.MathUtils.degToRad(fov) / 2;
-
-    return distance * Math.tan(cameraForwardAxisCenter);
+  /** The active camera. The controls swap it on Numpad 5 / Auto Perspective, so always read it from there. */
+  public get instance(): THREE.PerspectiveCamera | THREE.OrthographicCamera {
+    // ? OrbitControls types its camera as any `Camera`, the lib only ever puts one of these two in it.
+    return this.controls.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
   }
 
   constructor({ persistence }: CameraConstructor = {}) {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
-    const keyBindings = KeyBindings.instance;
-    if (!keyBindings) throw new Error("KeyBindings instance not found");
-    this.keyBindings = keyBindings;
-
     this.setPerspectiveCamera();
-    this.setOrthographicCamera();
-
-    this.instance = this.perspectiveCamera;
     this.setControls();
-
-    this.keyBindings.on(InputAction.ToggleProjection, this.onToggleProjection);
 
     if (persistence) {
       this.cleanupPersistence = this.setupCameraStatePersistence();
@@ -130,103 +110,18 @@ class Camera implements Resizable, Updatable, Destroyable {
     this.perspectiveCamera = perspectiveCamera;
   }
 
-  private setOrthographicCamera(): void {
-    const { near, far, position } = Camera.CONFIG;
-    const { aspectRatio } = this.sizes;
-
-    const distance: number = this.perspectiveCamera.position.length();
-
-    const halfHeight: number = Camera.halfHeightForDistance(distance);
-
-    const halfWidth: number = halfHeight * aspectRatio;
-    const orthographicCamera = new THREE.OrthographicCamera(
-      -halfWidth,
-      halfWidth,
-      halfHeight,
-      -halfHeight,
-      near,
-      far,
-    );
-    orthographicCamera.position.copy(position);
-
-    this.orthographicCamera = orthographicCamera;
-  }
-
+  // ? The lib creates the orthographic counterpart and does the swap (Numpad 5, Auto Perspective).
   private setControls(): void {
-    const controls = new BlenderOrbitControls(
-      this.instance,
-      this.canvas,
-      this.setPerspective,
-    );
+    const controls = new BlenderControls(this.perspectiveCamera, this.canvas);
     controls.enableDamping = false;
 
     this.controls = controls;
   }
 
-  private readonly onToggleProjection = (): void => {
-    this.setPerspective(!this.isPerspective);
-  };
-
-  /** Switches to the perspective (`true`) or orthographic (`false`) camera. */
-  public readonly setPerspective = (isPerspective: boolean): void => {
-    if (isPerspective === this.isPerspective) return;
-
-    // ? With debug on, writing the GUI state keeps its checkbox in sync, and its `bind` callback
-    // ? already calls `toggleProjection`, hence the early return.
-    if (this.guiRegistry) {
-      this.guiRegistry.state.isPerspective = isPerspective;
-      return;
-    }
-
-    this.toggleProjection(isPerspective);
-  };
-
-  // ? An orthographic camera has no perspective falloff to derive a frustum from, so its
-  // ? half-height is derived from the current distance-to-target and the perspective camera's
-  // ? own fov instead, matching apparent scale at the moment of toggling (Blender's Numpad 5).
-  private fitOrthographicFrustum(): void {
-    const { aspectRatio } = this.sizes;
-    const distance: number = this.controls.getDistance();
-    const halfHeight: number = Camera.halfHeightForDistance(distance);
-    const halfWidth: number = halfHeight * aspectRatio;
-
-    this.orthographicCamera.left = -halfWidth;
-    this.orthographicCamera.right = halfWidth;
-    this.orthographicCamera.top = halfHeight;
-    this.orthographicCamera.bottom = -halfHeight;
-  }
-
-  private toggleProjection = (isPerspective: boolean): void => {
-    const next: THREE.OrthographicCamera | THREE.PerspectiveCamera =
-      isPerspective ? this.perspectiveCamera : this.orthographicCamera;
-
-    // * Copy the rotation
-    next.position.copy(this.instance.position);
-    next.quaternion.copy(this.instance.quaternion);
-
-    if (next === this.orthographicCamera) {
-      this.fitOrthographicFrustum();
-    } else {
-      this.perspectiveCamera.aspect = this.sizes.aspectRatio;
-    }
-    next.updateProjectionMatrix();
-
-    this.instance = next;
-    this.controls.object = next;
-  };
-
+  // ? Only the perspective camera: the lib matches the ortho camera's width to its aspect every frame.
   public resize(): void {
-    const { aspectRatio } = this.sizes;
-
-    if (this.instance === this.orthographicCamera) {
-      const { top: halfHeight } = this.orthographicCamera;
-      this.orthographicCamera.left = -halfHeight * aspectRatio;
-      this.orthographicCamera.right = halfHeight * aspectRatio;
-    } else {
-      this.perspectiveCamera.aspect = aspectRatio;
-    }
-
-    this.instance.updateProjectionMatrix();
+    this.perspectiveCamera.aspect = this.sizes.aspectRatio;
+    this.perspectiveCamera.updateProjectionMatrix();
   }
 
   public update(): void {
@@ -234,7 +129,6 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   public destroy(): void {
-    this.keyBindings.off(InputAction.ToggleProjection);
     this.cleanupPersistence?.();
     this.controls.dispose();
   }
@@ -293,24 +187,32 @@ class Camera implements Resizable, Updatable, Destroyable {
 
     const cameraFolder = gui.addFolder("Camera");
 
-    // ? Since the
     const isPerspectiveController = cameraFolder
       .add(state, "isPerspective")
       .name("Is perspective");
 
-    registry.bind("isPerspective", (v) => {
-      this.toggleProjection(v);
+    registry.bind("isPerspective", (isPerspective) => {
+      this.controls.setPerspective(isPerspective);
       isPerspectiveController.updateDisplay();
+    });
+
+    // ? Numpad 5 and Auto Perspective switch without the checkbox, this keeps it (and its saved value) in sync.
+    // ? Writing the state re-runs the bind above, where `setPerspective` sees no change and does nothing.
+    this.controls.addEventListener("projectionchange", ({ isPerspective }) => {
+      state.isPerspective = isPerspective;
     });
 
     cameraFolder
       .add(
         {
           resetPivot: () => {
-            this.controls.target.set(0, 0, 0);
-            this.controls.update();
+            const { controls, instance } = this;
 
-            this.instance.position.copy(position);
+            controls.target.set(0, 0, 0);
+            instance.position.copy(position);
+            // ? Orbiting turns `up` with the camera (upside-down views), left as is the reset view comes out rolled.
+            instance.up.copy(controls.worldUp);
+            controls.update();
           },
         },
         "resetPivot",

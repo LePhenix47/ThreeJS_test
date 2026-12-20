@@ -10,7 +10,6 @@ import * as THREE from "three";
 import Resources from "./utils/Resources/Resources";
 import { Source } from "./utils/Resources/types";
 import Debug from "./utils/Debug/Debug";
-import KeyBindings from "@utils/classes/key-bindings";
 import { InputCanvas, resolveCanvas } from "@utils/dom/canvas";
 import type {
   Resizable,
@@ -93,10 +92,6 @@ class Experience implements Resizable, Updatable, Destroyable {
     // ? Scene
     this.scene = new THREE.Scene();
 
-    // ? Key bindings — bootstrapped once here so `KeyBindings.instance` already exists by the
-    // ? time Camera/BlenderOrbitControls/its navigators construct and register their actions.
-    new KeyBindings();
-
     // ? Camera
     this.camera = new Camera({ persistence: true });
 
@@ -153,7 +148,6 @@ class Experience implements Resizable, Updatable, Destroyable {
     this.camera.destroy();
     this.renderer.destroy();
     this.world.destroy();
-    KeyBindings.instance?.destroy();
 
     /**
      *
