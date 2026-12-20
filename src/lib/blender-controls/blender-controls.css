@@ -25,6 +25,10 @@
 
   --bc-cursor-z-index: 9999;
   --bc-cursor-vector-height: 24px;
+  /* ? Point of the cursor that sits on the pointer. Top left suits arrows, a crosshair wants its center */
+  --bc-cursor-hotspot-x: 0px;
+  --bc-cursor-hotspot-y: 0px;
+  --bc-cursor-scale: 1; /* ? Grows around the hotspot, so the tip stays on the pointer */
 }
 
 /* * ─── View gizmo ─── */
@@ -161,7 +165,13 @@
   left: 0;
   z-index: var(--bc-cursor-z-index);
   pointer-events: none;
-  translate: var(--bc-cursor-x, 0px) var(--bc-cursor-y, 0px);
+  /* ? --bc-cursor-x/y come from the JS. Shifting back by the hotspot puts that point on the pointer. */
+  translate:
+    calc(var(--bc-cursor-x, 0px) - var(--bc-cursor-hotspot-x))
+    calc(var(--bc-cursor-y, 0px) - var(--bc-cursor-hotspot-y));
+  /* ? Pivot for scale (and any rotate you add), so transforms keep the hotspot in place. */
+  transform-origin: var(--bc-cursor-hotspot-x) var(--bc-cursor-hotspot-y);
+  scale: var(--bc-cursor-scale);
 }
 
 /* ? Windows' cursor is a 12x19 bitmap: natural size, no smoothing, like the real one. */

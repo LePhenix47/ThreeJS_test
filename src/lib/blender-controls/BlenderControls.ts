@@ -40,7 +40,9 @@ export type BlenderControlsOptions = Partial<{
   /**
    * Built-in DOM cursor shown during pointer-locked drags, unless `attachCursor` gave another one.
    * `true` picks the OS-looking image, `false` shows none, `{ src }` uses your own: one URL for
-   * every OS, or one per OS like `{ src: { windows: url, mac: url } }`.
+   * every OS, or one per OS like `{ src: { windows: url, mac: url } }`. `{ element }` shows your
+   * own element, still shown, hidden and positioned by the lib. Tip point and size: see the
+   * `--bc-cursor-hotspot-*` and `--bc-cursor-scale` variables in `blender-controls.css`.
    */
   virtualCursor: VirtualCursorOption;
 }>;
