@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import type VirtualCursor from "../cursor/VirtualCursor";
+import type CursorSwitch from "../cursor/CursorSwitch";
 import type KeyBindings from "../KeyBindings";
 import type { BlenderAction } from "../KeyBindings";
 import { wrapValue } from "../utils";
@@ -34,8 +34,8 @@ type MiddleDragHost = {
  * Blender's middle-mouse navigation: plain drag orbits, the modifiers bound in {@link KeyBindings}
  * pan/zoom/dolly (Shift/Ctrl/Ctrl+Shift by default).
  *
- * The drag runs under pointer lock so it never hits the screen edge. A `VirtualCursor` replaces
- * the hidden OS cursor and wraps around the canvas instead.
+ * The drag runs under pointer lock so it never hits the screen edge. A virtual cursor (see
+ * `CursorSwitch`) replaces the hidden OS cursor and wraps around the canvas instead.
  */
 class MiddleDragNavigator extends PointerLockFeature {
   public static readonly CONFIG = {
@@ -82,7 +82,7 @@ class MiddleDragNavigator extends PointerLockFeature {
   constructor(
     private readonly host: MiddleDragHost,
     private readonly keyBindings: KeyBindings,
-    private readonly virtualCursor: VirtualCursor,
+    private readonly cursorSwitch: CursorSwitch,
     // ? Shared with `BlenderControls.settings` and read on every use, so changes apply live.
     private readonly settings: DragSettings,
   ) {
@@ -124,7 +124,7 @@ class MiddleDragNavigator extends PointerLockFeature {
       this.cursorPosition.y + movementY,
       height,
     );
-    this.virtualCursor.setPosition(this.cursorClientX, this.cursorClientY);
+    this.cursorSwitch.setPosition(this.cursorClientX, this.cursorClientY);
 
     this.dispatchDrag(this.dragMode, movementX, movementY);
   };
@@ -161,7 +161,7 @@ class MiddleDragNavigator extends PointerLockFeature {
     this.host.enabled = false;
 
     if (mode === "rotate") this.host.onOrbitStart();
-    this.virtualCursor.show(this.cursorClientX, this.cursorClientY);
+    this.cursorSwitch.show(this.cursorClientX, this.cursorClientY);
 
     this.dragAbortController = new AbortController();
     const { signal } = this.dragAbortController;
@@ -174,7 +174,7 @@ class MiddleDragNavigator extends PointerLockFeature {
   private endDrag(): void {
     this.dragMode = null;
     this.host.enabled = true;
-    this.virtualCursor.hide();
+    this.cursorSwitch.hide();
     this.dragAbortController?.abort();
     this.dragAbortController = null;
   }

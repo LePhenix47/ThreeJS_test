@@ -2,10 +2,10 @@ import type { VirtualCursorHandle } from "../types";
 import DomVirtualCursor from "./DomVirtualCursor";
 
 /**
- * Picks which cursor the drag shows: an attached one (e.g. a React component) if any, else the
+ * Routes the drag's cursor calls to one cursor: an attached one (e.g. a React component) if any, else the
  * built-in one, created on first use. With the built-in disabled and nothing attached, calls do nothing.
  */
-class VirtualCursor {
+class CursorSwitch {
   private attachedHandle: VirtualCursorHandle | null = null;
   private builtIn: DomVirtualCursor | null = null;
 
@@ -49,4 +49,4 @@ class VirtualCursor {
   }
 }
 
-export default VirtualCursor;
+export default CursorSwitch;

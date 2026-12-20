@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { OrbitControlsEventMap } from "three/examples/jsm/controls/OrbitControls.js";
 
-import VirtualCursor from "./cursor/VirtualCursor";
+import CursorSwitch from "./cursor/CursorSwitch";
 import AxisViewSnapper from "./features/AxisViewSnapper";
 import MiddleDragNavigator from "./features/MiddleDragNavigator";
 import type { SnapSettings } from "./features/AxisViewSnapper";
@@ -72,7 +72,7 @@ class BlenderControls extends OrbitControls {
   public readonly settings: BlenderControlsSettings;
 
   private readonly keyBindings: KeyBindings;
-  private readonly virtualCursor: VirtualCursor;
+  private readonly cursorSwitch: CursorSwitch;
 
   private readonly axisViewSnapper: AxisViewSnapper;
   private readonly middleDragNavigator: MiddleDragNavigator;
@@ -116,14 +116,14 @@ class BlenderControls extends OrbitControls {
       autoPerspective,
     };
     this.keyBindings = new KeyBindings(bindings);
-    this.virtualCursor = new VirtualCursor(virtualCursor);
+    this.cursorSwitch = new CursorSwitch(virtualCursor);
 
     const { settings, keyBindings } = this;
     this.axisViewSnapper = new AxisViewSnapper(this, keyBindings, settings.snap);
     this.middleDragNavigator = new MiddleDragNavigator(
       this,
       keyBindings,
-      this.virtualCursor,
+      this.cursorSwitch,
       settings.drag,
     );
     this.walkController = new WalkController(this, keyBindings, settings.walk);
@@ -133,7 +133,7 @@ class BlenderControls extends OrbitControls {
 
   /** Shows `handle` during pointer-locked drags instead of the built-in cursor, e.g. a React component. */
   public attachCursor(handle: VirtualCursorHandle): void {
-    this.virtualCursor.attach(handle);
+    this.cursorSwitch.attach(handle);
   }
 
   /** Hands `handle` the camera's orientation every frame, `null` to stop. */
@@ -215,7 +215,7 @@ class BlenderControls extends OrbitControls {
     this.middleDragNavigator.destroy();
     this.walkController.destroy();
     this.keyBindings.dispose();
-    this.virtualCursor.destroy();
+    this.cursorSwitch.destroy();
 
     super.dispose();
   }
