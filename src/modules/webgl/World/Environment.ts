@@ -119,7 +119,7 @@ class Environment extends EnvironmentEntity implements Destroyable {
   }
 
   protected override addDebugFolders(): void {
-    const { guiKey } = Environment.CONFIG;
+    const { guiKey, fogFalloffs } = Environment.CONFIG;
     const registry = new GUIStateRegistry<EnvironmentState>(
       guiKey,
       this.DEBUG_DEFAULTS,
@@ -135,43 +135,33 @@ class Environment extends EnvironmentEntity implements Destroyable {
       .name("Renderer clear color");
     registry.bind("environmentColor", this.applyEnvironmentColor);
 
-    this.addFogFolder(environmentFolder, registry);
-  }
-
-  private addFogFolder(
-    environmentFolder: GUI,
-    registry: GUIStateRegistry<EnvironmentState>,
-  ): void {
-    const { state } = registry;
-    const { fog } = this;
-    const { fogFalloffs } = Environment.CONFIG;
     const fogFolder = environmentFolder.addFolder("Fog");
 
-    fogFolder.add(state, "fogMatchesClearColor").name("Match clear color");
     const fogColorController = fogFolder
       .addColor(state, "fogColor")
       .name("Color");
+    registry.bind("fogColor", this.applyFogColor);
 
+    fogFolder.add(state, "fogMatchesClearColor").name("Match clear color");
     registry.bind("fogMatchesClearColor", (v) => {
       // ? The picker does nothing while the fog follows the clear color.
       fogColorController.disable(v);
       this.applyFogColor();
     });
-    registry.bind("fogColor", this.applyFogColor);
 
     fogFolder.add(state, "fogStart").min(0).max(50).step(0.1).name("Start");
     registry.bind("fogStart", (v) => {
-      fog.setStart(v);
+      this.fog.setStart(v);
     });
 
     fogFolder.add(state, "fogDepth").min(0.1).max(100).step(0.1).name("Depth");
     registry.bind("fogDepth", (v) => {
-      fog.setDepth(v);
+      this.fog.setDepth(v);
     });
 
     fogFolder.add(state, "fogFalloff", fogFalloffs).name("Falloff");
     registry.bind("fogFalloff", (v) => {
-      fog.setFalloff(v);
+      this.fog.setFalloff(v);
     });
   }
 
