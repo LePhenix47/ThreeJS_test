@@ -30,12 +30,9 @@ class Environment extends EnvironmentEntity implements Destroyable {
   } as const;
 
   private readonly experience: Experience | null;
-  private ambientLight: THREE.AmbientLight;
-  // ? Blender's mist: a world setting, like the clear color.
-  private fog: BlenderFog;
+
   protected override guiRegistry: GUIStateRegistry<EnvironmentState> | null =
     null;
-
   protected readonly DEBUG_DEFAULTS: EnvironmentState = {
     environmentColor: "#3f3f3f",
     // ? Like Blender's mist, which takes the world color.
@@ -45,6 +42,9 @@ class Environment extends EnvironmentEntity implements Destroyable {
     fogDepth: BlenderFog.CONFIG.defaults.depth,
     fogFalloff: BlenderFog.CONFIG.defaults.falloff,
   };
+
+  private ambientLight: THREE.AmbientLight;
+  private fog: BlenderFog; // ? Mist like in Blender
 
   protected envMapTexture: THREE.Texture | THREE.CubeTexture | null = null;
 
@@ -79,9 +79,21 @@ class Environment extends EnvironmentEntity implements Destroyable {
     console.log("Environment");
   }
 
-  protected updateMaterial(): void {}
+  private setAmbientLight(): void {
+    const { color, intensity } = Environment.CONFIG.ambientLight;
+    this.ambientLight = new THREE.AmbientLight(color, intensity);
+    this.scene.add(this.ambientLight);
+  }
 
-  protected setEnvMap(): void {}
+  private setFog(): void {
+    const { fogStart, fogDepth, fogFalloff } = this.DEBUG_DEFAULTS;
+    this.fog = new BlenderFog({
+      start: fogStart,
+      depth: fogDepth,
+      falloff: fogFalloff,
+    });
+    this.scene.fog = this.fog;
+  }
 
   /** Sets the renderer clear color from the current state, and the fog's while it matches. */
   private applyEnvironmentColor = (): void => {
@@ -100,22 +112,6 @@ class Environment extends EnvironmentEntity implements Destroyable {
     const currentFogColor = fogMatchesClearColor ? environmentColor : fogColor;
     this.fog.color.set(currentFogColor);
   };
-
-  private setAmbientLight(): void {
-    const { color, intensity } = Environment.CONFIG.ambientLight;
-    this.ambientLight = new THREE.AmbientLight(color, intensity);
-    this.scene.add(this.ambientLight);
-  }
-
-  private setFog(): void {
-    const { fogStart, fogDepth, fogFalloff } = this.DEBUG_DEFAULTS;
-    this.fog = new BlenderFog({
-      start: fogStart,
-      depth: fogDepth,
-      falloff: fogFalloff,
-    });
-    this.scene.fog = this.fog;
-  }
 
   protected override addDebugFolders(): void {
     const { guiKey, fogFalloffs } = Environment.CONFIG;
@@ -163,6 +159,11 @@ class Environment extends EnvironmentEntity implements Destroyable {
       this.fog.setFalloff(v);
     });
   }
+
+  // ? Required by `EnvironmentEntity`, no env map or material here.
+  protected updateMaterial(): void {}
+
+  protected setEnvMap(): void {}
 
   public destroy(): void {
     this.scene.remove(this.ambientLight);
