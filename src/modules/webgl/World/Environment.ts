@@ -1,6 +1,5 @@
 import Experience, { Destroyable } from "@modules/webgl/Experience/Experience";
 import * as THREE from "three";
-import type GUI from "lil-gui";
 import { BlenderFog } from "three-blender-controls";
 import type { FogFalloff } from "three-blender-controls";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
