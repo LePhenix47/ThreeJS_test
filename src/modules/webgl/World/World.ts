@@ -7,12 +7,9 @@ import Environment from "./Environment";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
 import {
   BlenderAxes,
-  BlenderFog,
   BlenderGrid,
   BlenderViewport,
-  readViewportColorVariable,
 } from "three-blender-controls";
-import type { FogFalloff } from "three-blender-controls";
 
 type WorldState = {
   helpersPosX: number;
@@ -25,26 +22,17 @@ type WorldState = {
   axesColorX: string;
   axesColorY: string;
   axesColorZ: string;
-  fogColor: string;
-  fogStart: number;
-  fogDepth: number;
-  fogFalloff: FogFalloff;
 };
 
 // * To install three-custom-shader-material (v6.4): git cherry-pick 02dfdbfafffb567a6504616b70f36483e05d5a14
 class World implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "world-gui-state",
-    fogFalloffs: [
-      "quadratic",
-      "linear",
-      "inverseQuadratic",
-    ] satisfies FogFalloff[],
   } as const;
 
   private readonly experience: Experience | null;
   public environment?: Environment;
-  // ? Blender's grid, axes and mist. Follows the controls by itself (fades, ortho side views).
+  // ? Blender's grid and axes. Follows the controls by itself (fades, ortho side views).
   public viewport: BlenderViewport;
   private guiRegistry: GUIStateRegistry<WorldState> | null = null;
 
@@ -60,11 +48,6 @@ class World implements Updatable, Destroyable {
     axesColorX: BlenderAxes.CONFIG.defaults.colorX,
     axesColorY: BlenderAxes.CONFIG.defaults.colorY,
     axesColorZ: BlenderAxes.CONFIG.defaults.colorZ,
-    // ? The viewport gives the fog the background color, read from this same CSS variable.
-    fogColor: readViewportColorVariable(),
-    fogStart: BlenderFog.CONFIG.defaults.start,
-    fogDepth: BlenderFog.CONFIG.defaults.depth,
-    fogFalloff: BlenderFog.CONFIG.defaults.falloff,
   };
 
   private get debug() {
@@ -84,11 +67,11 @@ class World implements Updatable, Destroyable {
     if (!this.experience) throw new Error("Experience instance not found");
 
     this.environment = new Environment();
-    // ? No renderer passed: `Environment` keeps owning the clear color.
-    this.viewport = new BlenderViewport({
-      scene: this.scene,
-      controls: this.camera.controls,
-    });
+    // ? No renderer and no fog: `Environment` owns the clear color and the fog.
+    this.viewport = new BlenderViewport(
+      { scene: this.scene, controls: this.camera.controls },
+      { fog: false },
+    );
     this.updateHelpersPositions();
 
     if (this.debug?.isActive) {
@@ -122,7 +105,6 @@ class World implements Updatable, Destroyable {
     this.addHelpersFolder(worldFolder, registry);
     this.addGridFolder(worldFolder, registry);
     this.addAxesFolder(worldFolder, registry);
-    this.addFogFolder(worldFolder, registry);
   }
 
   private addHelpersFolder(
@@ -207,36 +189,6 @@ class World implements Updatable, Destroyable {
     axesFolder.addColor(state, "axesColorZ").name("Z Color");
     registry.bind("axesColorZ", (v) => {
       axes.setAxisColor("z", v);
-    });
-  }
-
-  private addFogFolder(
-    worldFolder: GUI,
-    registry: GUIStateRegistry<WorldState>,
-  ): void {
-    const { state } = registry;
-    const { fog } = this.viewport;
-    const { fogFalloffs } = World.CONFIG;
-    const fogFolder = worldFolder.addFolder("Fog");
-
-    fogFolder.addColor(state, "fogColor").name("Color");
-    registry.bind("fogColor", (v) => {
-      fog.color.set(v);
-    });
-
-    fogFolder.add(state, "fogStart").min(0).max(50).step(0.1).name("Start");
-    registry.bind("fogStart", (v) => {
-      fog.setStart(v);
-    });
-
-    fogFolder.add(state, "fogDepth").min(0.1).max(100).step(0.1).name("Depth");
-    registry.bind("fogDepth", (v) => {
-      fog.setDepth(v);
-    });
-
-    fogFolder.add(state, "fogFalloff", fogFalloffs).name("Falloff");
-    registry.bind("fogFalloff", (v) => {
-      fog.setFalloff(v);
     });
   }
 
