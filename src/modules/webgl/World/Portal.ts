@@ -99,21 +99,18 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
     const model = gltf.scene;
 
-    console.group("Blender GLTF children");
     model.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
 
       const isEmissionMesh = child.name.startsWith("Emissive");
 
       if (isEmissionMesh) {
-        console.log(child);
         child.material = this.emissiveMaterial;
         return;
       }
 
       child.material = this.bakedMaterial;
     });
-    console.groupEnd();
 
     this.model = model;
   }
