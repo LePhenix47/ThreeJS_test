@@ -104,7 +104,12 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
       if (!(child instanceof THREE.Mesh)) return;
 
       const isEmissionMesh = child.name.startsWith("Emissive");
-      if (isEmissionMesh) return;
+
+      if (isEmissionMesh) {
+        console.log(child);
+        child.material = this.emissiveMaterial;
+        return;
+      }
 
       child.material = this.bakedMaterial;
     });
