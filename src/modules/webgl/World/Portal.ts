@@ -87,3 +87,5 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     this.destroyModel();
   }
 }
+
+export default Portal;
