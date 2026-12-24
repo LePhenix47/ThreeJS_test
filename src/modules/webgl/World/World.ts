@@ -10,17 +10,33 @@ import {
   BlenderGrid,
   BlenderViewport,
 } from "three-blender-controls";
+import type { AxisName } from "three-blender-controls";
 
 type WorldState = {
+  // ? Helpers origin, and how far above it the grid and axes sit
   helpersPosX: number;
   helpersPosY: number;
   helpersPosZ: number;
+  gridLift: number;
+  axesLift: number;
+
+  // ? Grid
   gridVisible: boolean;
   gridColorSmall: string;
   gridColorBig: string;
+
+  // ? Axes, all 3
   axesVisible: boolean;
+  axesDepthTest: boolean;
+
+  // ? Axes, each one
+  axesShowX: boolean;
   axesColorX: string;
+
+  axesShowY: boolean;
   axesColorY: string;
+
+  axesShowZ: boolean;
   axesColorZ: string;
 };
 
@@ -28,6 +44,15 @@ type WorldState = {
 class World implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "world-gui-state",
+    // ? One GUI subfolder per axis, each with its own state keys.
+    axisStateKeys: {
+      x: { showKey: "axesShowX", colorKey: "axesColorX" },
+      y: { showKey: "axesShowY", colorKey: "axesColorY" },
+      z: { showKey: "axesShowZ", colorKey: "axesColorZ" },
+    } satisfies Record<
+      AxisName,
+      { showKey: keyof WorldState; colorKey: keyof WorldState }
+    >,
   } as const;
 
   private readonly experience: Experience | null;
@@ -38,15 +63,30 @@ class World implements Updatable, Destroyable {
 
   // ? Seeded from the lib's own defaults, so the GUI starts on what the viewport draws.
   private readonly DEBUG_DEFAULTS: WorldState = {
+    // ? Helpers origin, and how far above it the grid and axes sit
     helpersPosX: 0,
     helpersPosY: 0,
     helpersPosZ: 0,
+    gridLift: BlenderViewport.CONFIG.defaults.gridLift,
+    axesLift: BlenderViewport.CONFIG.defaults.axesLift,
+
+    // ? Grid
     gridVisible: true,
     gridColorSmall: BlenderGrid.CONFIG.defaults.colorSmall,
     gridColorBig: BlenderGrid.CONFIG.defaults.colorBig,
+
+    // ? Axes, all 3
     axesVisible: true,
+    axesDepthTest: BlenderAxes.CONFIG.defaults.depthTest,
+
+    // ? Axes, each one
+    axesShowX: BlenderAxes.CONFIG.defaults.visibleAxes.x,
     axesColorX: BlenderAxes.CONFIG.defaults.colorX,
+
+    axesShowY: BlenderAxes.CONFIG.defaults.visibleAxes.y,
     axesColorY: BlenderAxes.CONFIG.defaults.colorY,
+
+    axesShowZ: BlenderAxes.CONFIG.defaults.visibleAxes.z,
     axesColorZ: BlenderAxes.CONFIG.defaults.colorZ,
   };
 
@@ -137,6 +177,27 @@ class World implements Updatable, Destroyable {
       .step(0.01)
       .name("Helpers Z");
     registry.bind("helpersPosZ", this.updateHelpersPositions);
+
+    // ? Y gap above the helpers' position, against z-fighting with a floor sitting there.
+    helpersFolder
+      .add(state, "gridLift")
+      .min(0)
+      .max(0.1)
+      .step(0.001)
+      .name("Grid Y shift");
+    registry.bind("gridLift", (v) => {
+      this.viewport.gridLift = v;
+    });
+
+    helpersFolder
+      .add(state, "axesLift")
+      .min(0)
+      .max(0.1)
+      .step(0.001)
+      .name("Axes Y shift");
+    registry.bind("axesLift", (v) => {
+      this.viewport.axesLift = v;
+    });
   }
 
   private addGridFolder(
@@ -176,20 +237,31 @@ class World implements Updatable, Destroyable {
       axes.visible = v;
     });
 
-    axesFolder.addColor(state, "axesColorX").name("X Color");
-    registry.bind("axesColorX", (v) => {
-      axes.setAxisColor("x", v);
+    // ? Off draws the axes over every object, on lets objects hide them like Blender.
+    axesFolder.add(state, "axesDepthTest").name("Hidden by objects");
+    registry.bind("axesDepthTest", (v) => {
+      axes.material.depthTest = v;
     });
 
-    axesFolder.addColor(state, "axesColorY").name("Y Color");
-    registry.bind("axesColorY", (v) => {
-      axes.setAxisColor("y", v);
-    });
+    const { axisStateKeys } = World.CONFIG;
+    const axisEntries = Object.entries(axisStateKeys) as [
+      AxisName,
+      (typeof axisStateKeys)[AxisName],
+    ][];
 
-    axesFolder.addColor(state, "axesColorZ").name("Z Color");
-    registry.bind("axesColorZ", (v) => {
-      axes.setAxisColor("z", v);
-    });
+    for (const [axis, { showKey, colorKey }] of axisEntries) {
+      const axisFolder = axesFolder.addFolder(axis.toUpperCase());
+
+      axisFolder.add(state, showKey).name("Visible");
+      registry.bind(showKey, (v) => {
+        axes.setAxisVisible(axis, v);
+      });
+
+      axisFolder.addColor(state, colorKey).name("Color");
+      registry.bind(colorKey, (v) => {
+        axes.setAxisColor(axis, v);
+      });
+    }
   }
 
   // ? The viewport follows the controls by itself, nothing to do per frame yet.
