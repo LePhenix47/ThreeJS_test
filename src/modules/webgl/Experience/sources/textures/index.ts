@@ -1,8 +1,9 @@
 import { TextureSourceType } from "@modules/webgl/Experience/utils/Resources/types";
 
+import bakedTexture from "./portal/bakedTexture";
+
 // prettier-ignore
-const textures = [
-] as const;
+const textures = [bakedTexture] as const;
 
 type RawTextures = typeof textures;
 type TextureUnion = RawTextures[number];
