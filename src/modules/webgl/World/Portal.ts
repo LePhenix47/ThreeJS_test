@@ -62,9 +62,6 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   private setBakedTexture(): void {
     const { baked } = this.resources.getShaderTextures("bakedTexture");
 
-    baked.wrapS = THREE.ClampToEdgeWrapping;
-    baked.wrapT = THREE.ClampToEdgeWrapping;
-
     baked.colorSpace = THREE.SRGBColorSpace;
 
     baked.flipY = false; // ? by default it's flipped
