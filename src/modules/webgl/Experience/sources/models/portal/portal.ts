@@ -6,6 +6,6 @@ const portal = {
   name: "portal",
   type: "gltf",
   path: portalModel,
-} satisfies Source;
+} as const satisfies Source;
 
 export default portal;
