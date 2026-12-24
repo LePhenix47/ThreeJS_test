@@ -62,7 +62,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
     baked.colorSpace = THREE.SRGBColorSpace;
 
-    baked.flipY = false;
+    baked.flipY = false; // ? by default it's flipped
 
     this.bakedTexture = baked;
   }
