@@ -10,6 +10,8 @@ type PortalState = {
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
     guiKey: "portal-gui-state",
+    bakedTextureColor: "#ffffff",
+    emissiveMaterialIntensity: 20,
   } as const;
 
   private readonly experience: Experience | null;
@@ -21,6 +23,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
   private bakedTexture: THREE.Texture;
   private bakedMaterial: THREE.Material;
+  private emissiveMaterial: THREE.Material;
   protected model: THREE.Group;
 
   private get scene() {
@@ -43,6 +46,8 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
     this.setBakedTexture();
     this.setBakedMaterial();
+
+    this.setEmissiveMaterial();
 
     this.setModel();
     this.setVisibility();
@@ -68,12 +73,25 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setBakedMaterial(): void {
+    const { bakedTextureColor } = Portal.CONFIG;
     const bakedMaterial = new THREE.MeshBasicMaterial({
-      color: "white",
+      color: bakedTextureColor,
       map: this.bakedTexture,
     });
 
     this.bakedMaterial = bakedMaterial;
+  }
+
+  private setEmissiveMaterial(): void {
+    const { bakedTextureColor, emissiveMaterialIntensity } = Portal.CONFIG;
+
+    const emissiveMaterial = new THREE.MeshStandardMaterial({
+      color: bakedTextureColor,
+      emissive: bakedTextureColor,
+      emissiveIntensity: emissiveMaterialIntensity,
+    });
+
+    this.emissiveMaterial = emissiveMaterial;
   }
 
   protected setModel(): void {
@@ -81,11 +99,16 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
     const model = gltf.scene;
 
+    console.group("Blender GLTF children");
     model.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
 
+      const isEmissionMesh = child.name.startsWith("Emissive");
+      if (isEmissionMesh) return;
+
       child.material = this.bakedMaterial;
     });
+    console.groupEnd();
 
     this.model = model;
   }
