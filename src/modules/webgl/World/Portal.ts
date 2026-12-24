@@ -1,0 +1,89 @@
+import Experience, { Destroyable, Updatable } from "../Experience/Experience";
+import { GltfEntity } from "./types/gltf-entity";
+import * as THREE from "three";
+import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+
+type PortalState = {
+  visibility: boolean;
+};
+
+class Portal extends GltfEntity implements Updatable, Destroyable {
+  public static CONFIG = {
+    guiKey: "portal-gui-state",
+  } as const;
+
+  private readonly experience: Experience | null;
+
+  protected readonly DEBUG_DEFAULTS: PortalState = {
+    visibility: true,
+  };
+  protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
+
+  protected model: THREE.Group;
+
+  private get scene() {
+    return this.experience!.scene;
+  }
+
+  private get resources() {
+    return this.experience!.resources;
+  }
+
+  private get debug() {
+    return this.experience!.debug;
+  }
+
+  constructor() {
+    super();
+
+    this.experience = Experience.instance;
+    if (!this.experience) throw new Error("Experience instance not found");
+
+    this.setModel();
+    this.setVisibility();
+
+    this.scene.add(this.model);
+
+    if (this.debug?.isActive) {
+      this.addDebugFolders();
+    }
+  }
+
+  protected setModel(): void {
+    const gltf = this.resources.getGltf("portal");
+
+    const model = gltf.scene;
+
+    this.model = model;
+  }
+
+  private setVisibility = (): void => {
+    const { visibility } = this.guiRegistry?.state || this.DEBUG_DEFAULTS;
+
+    this.model.visible = visibility;
+  };
+
+  protected addDebugFolders(): void {
+    const { guiKey } = Portal.CONFIG;
+
+    const registry = new GUIStateRegistry<PortalState>(
+      guiKey,
+      this.DEBUG_DEFAULTS,
+    );
+
+    this.guiRegistry = registry;
+
+    const { state } = registry;
+
+    const portalFolder = this.debug.gui.addFolder("Portal");
+
+    portalFolder.add(state, "visibility");
+    registry.bind("visibility", this.setVisibility);
+  }
+
+  public update(): void {}
+
+  public destroy(): void {
+    this.destroyModel();
+  }
+}
