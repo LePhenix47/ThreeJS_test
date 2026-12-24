@@ -20,6 +20,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
 
   protected model: THREE.Group;
+  private bakedMaterial: THREE.Material;
 
   private get scene() {
     return this.experience!.scene;
@@ -39,6 +40,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
 
+    this.setBakedMaterial();
     this.setModel();
     this.setVisibility();
 
@@ -49,10 +51,24 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     }
   }
 
+  private setBakedMaterial(): void {
+    const bakedMaterial = new THREE.MeshBasicMaterial({
+      color: "white",
+    });
+
+    this.bakedMaterial = bakedMaterial;
+  }
+
   protected setModel(): void {
     const gltf = this.resources.getGltf("portal");
 
     const model = gltf.scene;
+
+    model.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+
+      child.material = this.bakedMaterial;
+    });
 
     this.model = model;
   }
