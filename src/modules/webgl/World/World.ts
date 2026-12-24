@@ -10,6 +10,7 @@ import {
   BlenderGrid,
   BlenderViewport,
 } from "three-blender-controls";
+import Portal from "./Portal";
 
 type WorldState = {
   helpersPosX: number;
@@ -31,11 +32,13 @@ class World implements Updatable, Destroyable {
   } as const;
 
   private readonly experience: Experience | null;
-  public environment?: Environment;
+
   // ? Blender's grid and axes. Follows the controls by itself (fades, ortho side views).
   public viewport: BlenderViewport;
-  private guiRegistry: GUIStateRegistry<WorldState> | null = null;
+  public environment: Environment;
+  public portal?: Portal;
 
+  private guiRegistry: GUIStateRegistry<WorldState> | null = null;
   // ? Seeded from the lib's own defaults, so the GUI starts on what the viewport draws.
   private readonly DEBUG_DEFAULTS: WorldState = {
     helpersPosX: 0,
@@ -58,6 +61,10 @@ class World implements Updatable, Destroyable {
     return this.experience!.camera;
   }
 
+  private get resources() {
+    return this.experience!.resources;
+  }
+
   private get scene() {
     return this.experience!.scene;
   }
@@ -73,6 +80,10 @@ class World implements Updatable, Destroyable {
       { fog: false },
     );
     this.updateHelpersPositions();
+
+    this.resources.on("textures-loaded", () => {
+      this.portal = new Portal();
+    });
 
     if (this.debug?.isActive) {
       this.addDebugFolders();
@@ -193,11 +204,17 @@ class World implements Updatable, Destroyable {
   }
 
   // ? The viewport follows the controls by itself, nothing to do per frame yet.
-  public update(): void {}
+  public update(): void {
+    this.portal?.update();
+  }
 
   public destroy(): void {
-    this.environment?.destroy();
+    this.environment.destroy();
+
+    this.portal?.destroy();
+
     this.viewport.dispose();
+
     this.guiRegistry?.dispose();
   }
 }
