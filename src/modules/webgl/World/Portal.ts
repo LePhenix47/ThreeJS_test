@@ -2,21 +2,28 @@ import Experience, { Destroyable, Updatable } from "../Experience/Experience";
 import { GltfEntity } from "./types/gltf-entity";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
-import { LooseAutocomplete } from "@/utils/types/helper.type";
 
 type PortalState = {
   visibility: boolean;
 };
 
-type EmissiveMeshNames = LooseAutocomplete<
-  "EmissiveLamp001" | "EmissiveLamp002" | "EmissivePortalEntrance"
->;
-
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
     guiKey: "portal-gui-state",
-    bakedTextureColor: "#ffffff",
-    emissiveMaterialIntensity: 20,
+    blender: {
+      meshNames: {
+        baked: "MergedMesh",
+        poleLights: ["EmissiveLamp001", "EmissiveLamp002"],
+        portal: "EmissivePortalEntrance",
+      },
+      emissive: {
+        color: "#ffffff",
+        intensity: 20,
+      },
+      baked: {
+        color: "#ffffff",
+      },
+    },
   } as const;
 
   private readonly experience: Experience | null;
@@ -32,8 +39,9 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   private portalMaterial: THREE.MeshStandardMaterial;
   protected model: THREE.Group;
 
-  private readonly emissiveMeshes: Map<EmissiveMeshNames, THREE.Mesh> =
-    new Map();
+  private bakedMesh: THREE.Mesh;
+  private poleLightMeshes: THREE.Mesh[];
+  private portalMesh: THREE.Mesh;
 
   private get scene() {
     return this.experience!.scene;
@@ -80,9 +88,9 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setBakedMaterial(): void {
-    const { bakedTextureColor } = Portal.CONFIG;
+    const { color } = Portal.CONFIG.blender.baked;
     const bakedMaterial = new THREE.MeshBasicMaterial({
-      color: bakedTextureColor,
+      color,
       map: this.bakedTexture,
     });
 
@@ -90,53 +98,52 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setPoleLightsMaterial(): void {
-    const { bakedTextureColor, emissiveMaterialIntensity } = Portal.CONFIG;
+    const { color, intensity } = Portal.CONFIG.blender.emissive;
 
-    const emissiveMaterial = new THREE.MeshStandardMaterial({
-      color: bakedTextureColor,
-      emissive: bakedTextureColor,
-      emissiveIntensity: emissiveMaterialIntensity,
+    const poleLightsMaterial = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: intensity,
     });
 
-    this.poleLightsMaterial = emissiveMaterial;
+    this.poleLightsMaterial = poleLightsMaterial;
   }
 
   private setPortalMaterial(): void {
-    const { bakedTextureColor, emissiveMaterialIntensity } = Portal.CONFIG;
+    const { color, intensity } = Portal.CONFIG.blender.emissive;
 
-    const emissiveMaterial = new THREE.MeshStandardMaterial({
-      color: bakedTextureColor,
-      emissive: bakedTextureColor,
-      emissiveIntensity: emissiveMaterialIntensity,
+    const portalMaterial = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: intensity,
     });
 
-    this.portalMaterial = emissiveMaterial;
+    this.portalMaterial = portalMaterial;
   }
 
   protected setModel(): void {
+    const { baked, poleLights, portal } = Portal.CONFIG.blender.meshNames;
+
     const gltf = this.resources.getGltf("portal");
 
     const model = gltf.scene;
 
-    model.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return;
+    const bakedMesh = Portal.getMeshByName(model, baked);
+    bakedMesh.material = this.bakedMaterial;
+    this.bakedMesh = bakedMesh;
 
-      const objectName: string = child.name;
-      const isEmissionMesh: boolean = objectName.startsWith("Emissive");
+    const poleLightMeshes = poleLights.map((name) =>
+      Portal.getMeshByName(model, name),
+    );
 
-      if (!isEmissionMesh) {
-        child.material = this.bakedMaterial;
-        return;
-      }
+    for (const poleLightMesh of poleLightMeshes) {
+      poleLightMesh.material = this.poleLightsMaterial; // ? materials
+    }
+    this.poleLightMeshes = poleLightMeshes; // ? save meshes
 
-      this.emissiveMeshes.set(objectName, child);
-
-      if (objectName.includes("PoleLight")) {
-        child.material = this.poleLightsMaterial;
-      } else {
-        child.material = this.portalMaterial;
-      }
-    });
+    const portalMesh = Portal.getMeshByName(model, portal);
+    portalMesh.material = this.portalMaterial;
+    this.portalMesh = portalMesh;
 
     this.model = model;
   }
