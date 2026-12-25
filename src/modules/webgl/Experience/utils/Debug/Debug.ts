@@ -1,5 +1,6 @@
 import GUI from "lil-gui";
 import { Destroyable } from "@modules/webgl/Experience/Experience";
+import PersistentGUI from "@utils/classes/persistent-gui";
 
 import LEVA_CSS from "./lil-gui-debug.css?inline";
 
@@ -14,7 +15,7 @@ class Debug implements Destroyable {
     this.isActive = isActive;
     if (!isActive) return;
 
-    this.gui = new GUI({ title, width: 300 });
+    this.gui = new PersistentGUI({ title, width: 300 });
     this.sheet = new CSSStyleSheet();
 
     this.initLilGuiStyleSheets();
