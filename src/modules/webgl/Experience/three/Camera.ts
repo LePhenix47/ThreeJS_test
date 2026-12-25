@@ -35,9 +35,9 @@ class Camera implements Resizable, Updatable, Destroyable {
     near: 0.1,
     far: 100,
     position: {
-      x: 1,
-      y: 1,
-      z: 1,
+      x: -12,
+      y: 13,
+      z: -14,
     },
   } as const;
 
