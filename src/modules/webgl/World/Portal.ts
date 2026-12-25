@@ -68,6 +68,8 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     this.setPortalMaterial();
 
     this.setModel();
+    this.setMeshes();
+    this.applyMaterials();
     this.setVisibility();
 
     this.scene.add(this.model);
@@ -122,30 +124,33 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   protected setModel(): void {
-    const { baked, poleLights, portal } = Portal.CONFIG.blender.meshNames;
-
     const gltf = this.resources.getGltf("portal");
 
-    const model = gltf.scene;
+    this.model = gltf.scene;
+  }
 
-    const bakedMesh = Portal.getMeshByName(model, baked);
-    bakedMesh.material = this.bakedMaterial;
-    this.bakedMesh = bakedMesh;
+  /** Looks up the baked, pole light and portal meshes in the model by their Blender names. */
+  private setMeshes(): void {
+    const { baked, poleLights, portal } = Portal.CONFIG.blender.meshNames;
 
-    const poleLightMeshes = poleLights.map((name) =>
-      Portal.getMeshByName(model, name),
+    this.bakedMesh = Portal.getMeshByName(this.model, baked);
+
+    this.poleLightMeshes = poleLights.map((name) =>
+      Portal.getMeshByName(this.model, name),
     );
 
-    for (const poleLightMesh of poleLightMeshes) {
-      poleLightMesh.material = this.poleLightsMaterial; // ? materials
+    this.portalMesh = Portal.getMeshByName(this.model, portal);
+  }
+
+  /** Assigns the baked, pole light and portal materials to their meshes. */
+  private applyMaterials(): void {
+    this.bakedMesh.material = this.bakedMaterial;
+
+    for (const poleLightMesh of this.poleLightMeshes) {
+      poleLightMesh.material = this.poleLightsMaterial;
     }
-    this.poleLightMeshes = poleLightMeshes; // ? save meshes
 
-    const portalMesh = Portal.getMeshByName(model, portal);
-    portalMesh.material = this.portalMaterial;
-    this.portalMesh = portalMesh;
-
-    this.model = model;
+    this.portalMesh.material = this.portalMaterial;
   }
 
   private setVisibility = (): void => {
