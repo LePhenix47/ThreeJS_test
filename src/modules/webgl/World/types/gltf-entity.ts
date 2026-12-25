@@ -25,6 +25,18 @@ export abstract class GltfEntity {
   /** A subclass with debug GUI state overrides this to build its debug folder. Called from its own constructor, not driven by the base class. */
   protected addDebugFolders?(): void;
 
+  /** Finds the mesh named `name` under `root`. Throws if it's missing or not a mesh. */
+  protected static getMeshByName(root: THREE.Object3D, name: string): THREE.Mesh {
+    // ? GLTFLoader sanitizes Blender names: dots are stripped, spaces become underscores ("Lamp.001" → "Lamp001")
+    const object = root.getObjectByName(name);
+
+    if (!(object instanceof THREE.Mesh)) {
+      throw new Error(`Mesh "${name}" not found in the GLTF model`);
+    }
+
+    return object;
+  }
+
   /*
    * NOTE, we use regular method syntax: lives on the prototype
    * 1000 GltfEntity instances share 1 copy vs. 1000 copies with an arrow field
