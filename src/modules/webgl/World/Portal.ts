@@ -2,10 +2,15 @@ import Experience, { Destroyable, Updatable } from "../Experience/Experience";
 import { GltfEntity } from "./types/gltf-entity";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+import { LooseAutocomplete } from "@/utils/types/helper.type";
 
 type PortalState = {
   visibility: boolean;
 };
+
+type EmissiveMeshNames = LooseAutocomplete<
+  "EmissiveLamp001" | "EmissiveLamp002" | "EmissivePortalEntrance"
+>;
 
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
@@ -25,6 +30,9 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   private bakedMaterial: THREE.Material;
   private emissiveMaterial: THREE.Material;
   protected model: THREE.Group;
+
+  private readonly emissiveMeshes: Map<EmissiveMeshNames, THREE.Mesh> =
+    new Map();
 
   private get scene() {
     return this.experience!.scene;
@@ -99,14 +107,17 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     model.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
 
-      const isEmissionMesh = child.name.startsWith("Emissive");
+      const objectName: string = child.name;
+      const isEmissionMesh: boolean = objectName.startsWith("Emissive");
 
-      if (isEmissionMesh) {
-        child.material = this.emissiveMaterial;
+      if (!isEmissionMesh) {
+        child.material = this.bakedMaterial;
         return;
       }
 
-      child.material = this.bakedMaterial;
+      child.material = this.emissiveMaterial;
+
+      this.emissiveMeshes.set(objectName, child);
     });
 
     this.model = model;
