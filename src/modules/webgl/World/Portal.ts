@@ -27,8 +27,9 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
 
   private bakedTexture: THREE.Texture;
-  private bakedMaterial: THREE.Material;
-  private emissiveMaterial: THREE.Material;
+  private bakedMaterial: THREE.MeshBasicMaterial;
+  private poleLightsMaterial: THREE.MeshStandardMaterial;
+  private portalMaterial: THREE.MeshStandardMaterial;
   protected model: THREE.Group;
 
   private readonly emissiveMeshes: Map<EmissiveMeshNames, THREE.Mesh> =
@@ -55,7 +56,8 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     this.setBakedTexture();
     this.setBakedMaterial();
 
-    this.setEmissiveMaterial();
+    this.setPoleLightsMaterial();
+    this.setPortalMaterial();
 
     this.setModel();
     this.setVisibility();
@@ -87,7 +89,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     this.bakedMaterial = bakedMaterial;
   }
 
-  private setEmissiveMaterial(): void {
+  private setPoleLightsMaterial(): void {
     const { bakedTextureColor, emissiveMaterialIntensity } = Portal.CONFIG;
 
     const emissiveMaterial = new THREE.MeshStandardMaterial({
@@ -96,7 +98,19 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
       emissiveIntensity: emissiveMaterialIntensity,
     });
 
-    this.emissiveMaterial = emissiveMaterial;
+    this.poleLightsMaterial = emissiveMaterial;
+  }
+
+  private setPortalMaterial(): void {
+    const { bakedTextureColor, emissiveMaterialIntensity } = Portal.CONFIG;
+
+    const emissiveMaterial = new THREE.MeshStandardMaterial({
+      color: bakedTextureColor,
+      emissive: bakedTextureColor,
+      emissiveIntensity: emissiveMaterialIntensity,
+    });
+
+    this.portalMaterial = emissiveMaterial;
   }
 
   protected setModel(): void {
@@ -115,9 +129,13 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
         return;
       }
 
-      child.material = this.emissiveMaterial;
-
       this.emissiveMeshes.set(objectName, child);
+
+      if (objectName.includes("PoleLight")) {
+        child.material = this.poleLightsMaterial;
+      } else {
+        child.material = this.portalMaterial;
+      }
     });
 
     this.model = model;
