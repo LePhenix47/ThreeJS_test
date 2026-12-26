@@ -5,12 +5,14 @@ import Experience, {
 import Environment from "./Environment";
 import Helpers from "./Helpers";
 import Portal from "./Portal";
+import Fireflies from "./Fireflies";
 
 // * To install three-custom-shader-material (v6.4): git cherry-pick 02dfdbfafffb567a6504616b70f36483e05d5a14
 class World implements Updatable, Destroyable {
   private readonly experience: Experience | null;
 
   public environment: Environment;
+  public fireflies: Fireflies;
   // ? Blender's grid and axes, with their debug GUI.
   public helpers: Helpers;
   public portal?: Portal;
@@ -24,6 +26,7 @@ class World implements Updatable, Destroyable {
     if (!this.experience) throw new Error("Experience instance not found");
 
     this.environment = new Environment();
+    this.fireflies = new Fireflies();
     this.helpers = new Helpers();
 
     this.resources.on("textures-loaded", () => {
@@ -35,12 +38,14 @@ class World implements Updatable, Destroyable {
 
   public update(): void {
     this.portal?.update();
+    this.fireflies.update();
   }
 
   public destroy(): void {
     this.environment.destroy();
 
     this.helpers.destroy();
+    this.fireflies.destroy();
 
     this.portal?.destroy();
   }
