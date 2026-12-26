@@ -20,6 +20,7 @@ type FirefliesState = {
 
 type FirefliesUniforms = MapAsUniforms<{
   uSize: FirefliesState["uSize"];
+  uIsPerspective: boolean;
 }> &
   GlobalUniformsValues;
 
@@ -62,6 +63,10 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
   private get debug() {
     return this.experience!.debug;
+  }
+
+  private get camera() {
+    return this.experience!.camera;
   }
 
   private get globalUniforms() {
@@ -131,6 +136,7 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
     this.uniforms = {
       uSize: new THREE.Uniform(uSize),
+      uIsPerspective: new THREE.Uniform(this.camera.controls.isPerspective),
       ...this.globalUniforms,
     };
 
