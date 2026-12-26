@@ -10,6 +10,9 @@ float worldSizeToPixels(float worldSize, float viewportHeight, float clipW) {
     // ? NDC spans 2 units (-1 to 1) over the viewport height
     float ndcToPixels = viewportHeight * 0.5;
 
+    float pixels = worldSize * worldToNdc * ndcToPixels;
+
+    // ? clipW is -viewPosition.z in perspective (the 1 / z divide) and 1.0 in ortho (no divide)
     // * Explanation on video: www.youtube.com/watch?v=qjWkNZ0SXfo One formula that demystifies 3D graphics by Tsoding
-    return worldSize * worldToNdc * ndcToPixels / clipW;
+    return pixels / clipW;
 }
