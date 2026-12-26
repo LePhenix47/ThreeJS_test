@@ -118,6 +118,7 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
       color,
       emissive: color,
       emissiveIntensity: intensity,
+      side: THREE.DoubleSide,
     });
 
     this.portalMaterial = portalMaterial;
