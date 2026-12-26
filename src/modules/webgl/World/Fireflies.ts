@@ -89,10 +89,12 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
         min: min.x - areaInsetOffset.x,
         max: max.x + areaInsetOffset.x,
       });
+
       positionArray[i3 + SpaceEnum.Y] = randomInRange({
         min: min.y - areaInsetOffset.y,
         max: max.y + areaInsetOffset.y,
       });
+
       positionArray[i3 + SpaceEnum.Z] = randomInRange({
         min: min.z - areaInsetOffset.z,
         max: max.z + areaInsetOffset.z,
