@@ -39,6 +39,7 @@ class Camera implements Resizable, Updatable, Destroyable {
       y: 13,
       z: -14,
     },
+    target: { x: 0, y: 4.3, z: 0 },
   } as const;
 
   private readonly experience: Experience | null;
@@ -175,7 +176,7 @@ class Camera implements Resizable, Updatable, Destroyable {
   }
 
   private addDebugFolders(): void {
-    const { guiKey, position } = Camera.CONFIG;
+    const { guiKey, position, target } = Camera.CONFIG;
     const registry = new GUIStateRegistry<CameraGuiState>(
       guiKey,
       this.DEBUG_DEFAULTS,
@@ -209,7 +210,8 @@ class Camera implements Resizable, Updatable, Destroyable {
           resetPivot: () => {
             const { controls, instance } = this;
 
-            controls.target.set(0, 0, 0);
+            controls.target.copy(target);
+
             instance.position.copy(position);
             // ? Orbiting turns `up` with the camera (upside-down views), left as is the reset view comes out rolled.
             instance.up.copy(controls.worldUp);
