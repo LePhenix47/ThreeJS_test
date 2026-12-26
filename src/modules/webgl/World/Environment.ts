@@ -34,10 +34,10 @@ class Environment extends EnvironmentEntity implements Destroyable {
   protected override guiRegistry: GUIStateRegistry<EnvironmentState> | null =
     null;
   protected readonly DEBUG_DEFAULTS: EnvironmentState = {
-    environmentColor: "#3f3f3f",
+    environmentColor: "#1b1a2d",
     // ? Like Blender's mist, which takes the world color.
     fogMatchesClearColor: true,
-    fogColor: "#3f3f3f",
+    fogColor: "#1b1a2d",
     fogStart: BlenderFog.CONFIG.defaults.start,
     fogDepth: BlenderFog.CONFIG.defaults.depth,
     fogFalloff: BlenderFog.CONFIG.defaults.falloff,

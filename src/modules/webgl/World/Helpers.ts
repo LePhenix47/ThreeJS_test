@@ -77,12 +77,12 @@ class Helpers implements Destroyable {
     sideViewLayering: BlenderGrid.CONFIG.defaults.sideViewLayering,
 
     // ? Grid
-    gridVisible: true,
+    gridVisible: false,
     gridColorSmall: BlenderGrid.CONFIG.defaults.colorSmall,
     gridColorBig: BlenderGrid.CONFIG.defaults.colorBig,
 
     // ? Axes, all 3
-    axesVisible: true,
+    axesVisible: false,
     axesDepthTest: BlenderAxes.CONFIG.defaults.depthTest,
 
     // ? Axes, each one
@@ -170,13 +170,28 @@ class Helpers implements Destroyable {
     const { state } = registry;
     const positionFolder = helpersFolder.addFolder("Position");
 
-    positionFolder.add(state, "helpersPosX").min(-5).max(5).step(0.01).name("X");
+    positionFolder
+      .add(state, "helpersPosX")
+      .min(-5)
+      .max(5)
+      .step(0.01)
+      .name("X");
     registry.bind("helpersPosX", this.updateHelpersPositions);
 
-    positionFolder.add(state, "helpersPosY").min(-5).max(5).step(0.01).name("Y");
+    positionFolder
+      .add(state, "helpersPosY")
+      .min(-5)
+      .max(5)
+      .step(0.01)
+      .name("Y");
     registry.bind("helpersPosY", this.updateHelpersPositions);
 
-    positionFolder.add(state, "helpersPosZ").min(-5).max(5).step(0.01).name("Z");
+    positionFolder
+      .add(state, "helpersPosZ")
+      .min(-5)
+      .max(5)
+      .step(0.01)
+      .name("Z");
     registry.bind("helpersPosZ", this.updateHelpersPositions);
 
     // ? Y gap above the helpers' position, against z-fighting with a floor sitting there.
