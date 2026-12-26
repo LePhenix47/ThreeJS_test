@@ -2,6 +2,10 @@ import Experience, { Destroyable, Updatable } from "../Experience/Experience";
 import { GltfEntity } from "./types/gltf-entity";
 import * as THREE from "three";
 import GUIStateRegistry from "@/utils/classes/gui-state-registry";
+import {
+  getBoundingBox3D,
+  type BoundingBox3D,
+} from "@/utils/measures/bounding-box";
 
 type PortalState = {
   visibility: boolean;
@@ -77,6 +81,11 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
     if (this.debug?.isActive) {
       this.addDebugFolders();
     }
+  }
+
+  /** Returns the world-space bounding box of the baked mesh. */
+  public getBoundingBox(): BoundingBox3D {
+    return getBoundingBox3D(this.bakedMesh);
   }
 
   private setBakedTexture(): void {
