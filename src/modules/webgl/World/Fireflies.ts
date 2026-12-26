@@ -8,19 +8,31 @@ import { SpaceEnum } from "@/utils/enums/space-color";
 import { randomInRange } from "@/utils/numbers/range";
 import { MapAsAttributes } from "./types/attributes";
 import { PointsEntity } from "./types/points-entity";
+import type { BoundingBox3D } from "@/utils/measures/bounding-box";
 
 type FirefliesState = {};
 
 type FirefliesUniforms = MapAsUniforms<{}>;
 type FirefliesAttributes = MapAsAttributes<"position">;
 
+type FirefliesOptions = {
+  /**  Area the fireflies spawn in */
+  bounds: BoundingBox3D;
+};
+
 class Fireflies extends PointsEntity implements Updatable, Destroyable {
   public static readonly CONFIG = {
     guiKey: "fireflies-gui-state",
     count: 50,
+    areaInsetOffset: {
+      x: 2,
+      y: 2,
+      z: 2,
+    },
   } as const;
 
   private readonly experience: Experience | null;
+  private readonly bounds: BoundingBox3D;
 
   protected readonly DEBUG_DEFAULTS: FirefliesState = {};
   protected guiRegistry?: GUIStateRegistry<FirefliesState> | null = null;
@@ -40,11 +52,14 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     return this.experience!.debug;
   }
 
-  constructor() {
+  constructor({ bounds }: FirefliesOptions) {
     super();
 
     this.experience = Experience.instance;
     if (!this.experience) throw new Error("Experience instance not found");
+
+    // ? Stored instead of passed to setGeometry() since PointsEntity declares it without params
+    this.bounds = bounds;
 
     this.setGeometry();
     this.setMaterial();
@@ -58,7 +73,8 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
   }
 
   protected setGeometry(): void {
-    const { count } = Fireflies.CONFIG;
+    const { count, areaInsetOffset } = Fireflies.CONFIG;
+    const { min, max } = this.bounds;
 
     const geometry = new THREE.BufferGeometry<FirefliesAttributes>();
 
@@ -69,9 +85,18 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     for (let i = 0; i < count; i++) {
       const i3: number = i * vec3Stride;
 
-      positionArray[i3 + SpaceEnum.X] = randomInRange({ min: -2, max: 2 });
-      positionArray[i3 + SpaceEnum.Y] = randomInRange({ min: 0, max: 1.5 });
-      positionArray[i3 + SpaceEnum.Z] = randomInRange({ min: -2, max: 2 });
+      positionArray[i3 + SpaceEnum.X] = randomInRange({
+        min: min.x - areaInsetOffset.x,
+        max: max.x + areaInsetOffset.x,
+      });
+      positionArray[i3 + SpaceEnum.Y] = randomInRange({
+        min: min.y - areaInsetOffset.y,
+        max: max.y - areaInsetOffset.y,
+      });
+      positionArray[i3 + SpaceEnum.Z] = randomInRange({
+        min: min.z - areaInsetOffset.z,
+        max: max.z - areaInsetOffset.z,
+      });
     }
 
     geometry.setAttribute(
