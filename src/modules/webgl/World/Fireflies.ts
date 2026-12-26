@@ -26,7 +26,7 @@ type FirefliesUniforms = MapAsUniforms<{
 }> &
   GlobalUniformsValues;
 
-type FirefliesAttributes = MapAsAttributes<"position">;
+type FirefliesAttributes = MapAsAttributes<"position" | "aRandomScale">;
 
 type FirefliesOptions = {
   /**  Area the fireflies spawn in */
@@ -105,9 +105,15 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     const vec3Stride: number = Enum.length(SpaceEnum);
 
     const positionArray = new Float32Array(count * vec3Stride);
+    const randomScalesArray = new Float32Array(count);
 
     for (let i = 0; i < count; i++) {
       const i3: number = i * vec3Stride;
+
+      randomScalesArray[i] = randomInRange({
+        min: 1 / 4,
+        max: 4,
+      });
 
       positionArray[i3 + SpaceEnum.X] = randomInRange({
         min: min.x - areaInsetOffset.x,
@@ -128,6 +134,11 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     geometry.setAttribute(
       "position",
       new THREE.BufferAttribute(positionArray, vec3Stride),
+    );
+
+    geometry.setAttribute(
+      "aRandomScale",
+      new THREE.BufferAttribute(randomScalesArray, 1),
     );
 
     this.geometry = geometry;

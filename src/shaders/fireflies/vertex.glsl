@@ -1,6 +1,8 @@
 uniform float uSize;
 uniform vec2 uResolution;
 
+attribute float aRandomScale;
+
 #include ../utils/cameras/worldSizeToPixels
 
 void main() {
@@ -11,6 +13,7 @@ void main() {
     gl_Position = projectedPosition;
 
     gl_PointSize = worldSizeToPixels(uSize, uResolution.y, gl_Position.w);
+    gl_PointSize *= aRandomScale;
 
    // * varyings
 }
