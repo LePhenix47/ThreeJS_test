@@ -1,4 +1,5 @@
 uniform float uSize;
+uniform vec2 uResolution;
 
 void main() {
     vec4 modelPosition = modelMatrix * vec4(position, 1.0);
@@ -7,7 +8,7 @@ void main() {
 
     gl_Position = projectedPosition;
 
-    gl_PointSize = uSize;
+    gl_PointSize = uSize * uResolution.y;
 
   // * Explanation on video: www.youtube.com/watch?v=qjWkNZ0SXfo One formula that demystifies 3D graphics by Tsoding
     gl_PointSize *= -1.0 / viewPosition.z;

@@ -12,6 +12,7 @@ import type { BoundingBox3D } from "@/utils/measures/bounding-box";
 
 import vertexShader from "@shaders/fireflies/vertex.glsl";
 import fragmentShader from "@shaders/fireflies/fragment.glsl";
+import { GlobalUniformsValues } from "../Experience/utils/GlobalUniforms";
 
 type FirefliesState = {
   uSize: number;
@@ -19,7 +20,8 @@ type FirefliesState = {
 
 type FirefliesUniforms = MapAsUniforms<{
   uSize: FirefliesState["uSize"];
-}>;
+}> &
+  GlobalUniformsValues;
 
 type FirefliesAttributes = MapAsAttributes<"position">;
 
@@ -63,7 +65,7 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
   }
 
   private get globalUniforms() {
-    return this.experience!.globalUniforms;
+    return this.experience!.globalUniforms.uniforms;
   }
 
   constructor({ bounds }: FirefliesOptions) {
@@ -129,6 +131,7 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
     this.uniforms = {
       uSize: new THREE.Uniform(uSize),
+      ...this.globalUniforms,
     };
 
     this.material = new THREE.ShaderMaterial({
@@ -170,7 +173,7 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
     const folder = this.debug.gui.addFolder("Fireflies");
 
-    folder.add(state, "uSize").min(0.01).max(5).step(0.01);
+    folder.add(state, "uSize").min(0.01).max(1).step(0.01);
     registry.bind("uSize", (v) => {
       this.uniforms.uSize.value = v;
     });
