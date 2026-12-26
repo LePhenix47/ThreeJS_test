@@ -1,7 +1,7 @@
 uniform float uSize;
 uniform vec2 uResolution;
 
-#include ../utils/cameras/isPerspective
+#include ../utils/cameras/worldSizeToPixels
 
 void main() {
     vec4 modelPosition = modelMatrix * vec4(position, 1.0);
@@ -10,12 +10,7 @@ void main() {
 
     gl_Position = projectedPosition;
 
-    gl_PointSize = uSize * uResolution.y;
-
-    if(isPerspective()) {
-  // * Explanation on video: www.youtube.com/watch?v=qjWkNZ0SXfo One formula that demystifies 3D graphics by Tsoding
-        gl_PointSize *= -1.0 / viewPosition.z;
-    }
+    gl_PointSize = worldSizeToPixels(uSize, uResolution.y, gl_Position.w);
 
    // * varyings
 }
