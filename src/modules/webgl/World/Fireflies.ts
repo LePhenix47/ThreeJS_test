@@ -10,9 +10,17 @@ import { MapAsAttributes } from "./types/attributes";
 import { PointsEntity } from "./types/points-entity";
 import type { BoundingBox3D } from "@/utils/measures/bounding-box";
 
-type FirefliesState = {};
+import vertexShader from "@shaders/fireflies/vertex.glsl";
+import fragmentShader from "@shaders/fireflies/fragment.glsl";
 
-type FirefliesUniforms = MapAsUniforms<{}>;
+type FirefliesState = {
+  uSize: number;
+};
+
+type FirefliesUniforms = MapAsUniforms<{
+  uSize: FirefliesState["uSize"];
+}>;
+
 type FirefliesAttributes = MapAsAttributes<"position">;
 
 type FirefliesOptions = {
@@ -34,13 +42,15 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
   private readonly experience: Experience | null;
   private readonly bounds: BoundingBox3D;
 
-  protected readonly DEBUG_DEFAULTS: FirefliesState = {};
+  protected readonly DEBUG_DEFAULTS: FirefliesState = {
+    uSize: 0.1,
+  };
   protected guiRegistry?: GUIStateRegistry<FirefliesState> | null = null;
 
   private uniforms: FirefliesUniforms;
 
   protected geometry: THREE.BufferGeometry<FirefliesAttributes>;
-  protected material: THREE.PointsMaterial;
+  protected material: THREE.ShaderMaterial;
 
   protected points: THREE.Points;
 
@@ -50,6 +60,10 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
   private get debug() {
     return this.experience!.debug;
+  }
+
+  private get globalUniforms() {
+    return this.experience!.globalUniforms;
   }
 
   constructor({ bounds }: FirefliesOptions) {
@@ -111,12 +125,19 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
   protected setMaterial(): void {
     const {} = Fireflies.CONFIG;
+    const { uSize } = this.DEBUG_DEFAULTS;
 
-    this.uniforms = {};
+    this.uniforms = {
+      uSize: new THREE.Uniform(uSize),
+    };
 
-    this.material = new THREE.PointsMaterial({
-      size: 0.1,
-      sizeAttenuation: true,
+    this.material = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
   }
 
@@ -148,6 +169,11 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     const { state } = registry;
 
     const folder = this.debug.gui.addFolder("Fireflies");
+
+    folder.add(state, "uSize").min(0.01).max(5).step(0.01);
+    registry.bind("uSize", (v) => {
+      this.uniforms.uSize.value = v;
+    });
   }
 }
 
