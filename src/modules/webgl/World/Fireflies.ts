@@ -16,10 +16,12 @@ import { GlobalUniformsValues } from "../Experience/utils/GlobalUniforms";
 
 type FirefliesState = {
   uSize: number;
+  uSharpness: number;
 };
 
 type FirefliesUniforms = MapAsUniforms<{
   uSize: FirefliesState["uSize"];
+  uSharpness: FirefliesState["uSharpness"];
   uIsPerspective: boolean;
 }> &
   GlobalUniformsValues;
@@ -47,6 +49,7 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
   protected readonly DEBUG_DEFAULTS: FirefliesState = {
     uSize: 0.1,
+    uSharpness: 0.2,
   };
   protected guiRegistry?: GUIStateRegistry<FirefliesState> | null = null;
 
@@ -132,10 +135,11 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
 
   protected setMaterial(): void {
     const {} = Fireflies.CONFIG;
-    const { uSize } = this.DEBUG_DEFAULTS;
+    const { uSize, uSharpness } = this.DEBUG_DEFAULTS;
 
     this.uniforms = {
       uSize: new THREE.Uniform(uSize),
+      uSharpness: new THREE.Uniform(uSharpness),
       uIsPerspective: new THREE.Uniform(this.camera.controls.isPerspective),
       ...this.globalUniforms,
     };
@@ -182,6 +186,11 @@ class Fireflies extends PointsEntity implements Updatable, Destroyable {
     folder.add(state, "uSize").min(0.01).max(1).step(0.01);
     registry.bind("uSize", (v) => {
       this.uniforms.uSize.value = v;
+    });
+
+    folder.add(state, "uSharpness").min(0.01).max(1).step(0.01);
+    registry.bind("uSharpness", (v) => {
+      this.uniforms.uSharpness.value = v;
     });
   }
 }
