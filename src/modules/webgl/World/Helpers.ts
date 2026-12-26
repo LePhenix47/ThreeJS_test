@@ -16,11 +16,13 @@ type HelpersState = {
   gridLift: number;
   axesLift: number;
 
+  // ? Grid and axes, in ortho axis views
+  sideViewLayering: GridSideViewLayering;
+
   // ? Grid
   gridVisible: boolean;
   gridColorSmall: string;
   gridColorBig: string;
-  gridSideViewLayering: GridSideViewLayering;
 
   // ? Axes, all 3
   axesVisible: boolean;
@@ -40,7 +42,7 @@ type HelpersState = {
 class Helpers implements Destroyable {
   public static readonly CONFIG = {
     guiKey: "helpers-gui-state",
-    gridSideViewLayerings: [
+    sideViewLayerings: [
       "behind",
       "onTop",
       "depthTested",
@@ -71,11 +73,13 @@ class Helpers implements Destroyable {
     gridLift: BlenderViewport.CONFIG.defaults.gridLift,
     axesLift: BlenderViewport.CONFIG.defaults.axesLift,
 
+    // ? Grid and axes, in ortho axis views
+    sideViewLayering: BlenderGrid.CONFIG.defaults.sideViewLayering,
+
     // ? Grid
     gridVisible: true,
     gridColorSmall: BlenderGrid.CONFIG.defaults.colorSmall,
     gridColorBig: BlenderGrid.CONFIG.defaults.colorBig,
-    gridSideViewLayering: BlenderGrid.CONFIG.defaults.sideViewLayering,
 
     // ? Axes, all 3
     axesVisible: true,
@@ -145,6 +149,15 @@ class Helpers implements Destroyable {
 
     const helpersFolder = this.debug.gui.addFolder("Helpers");
 
+    // ? Ortho axis views only, grid and axes: behind objects like Blender, over them, or depth tested like a real plane.
+    const { sideViewLayerings } = Helpers.CONFIG;
+    helpersFolder
+      .add(registry.state, "sideViewLayering", sideViewLayerings)
+      .name("Side view layering");
+    registry.bind("sideViewLayering", (v) => {
+      this.viewport.setSideViewLayering(v);
+    });
+
     this.addPositionFolder(helpersFolder, registry);
     this.addGridFolder(helpersFolder, registry);
     this.addAxesFolder(helpersFolder, registry);
@@ -210,15 +223,6 @@ class Helpers implements Destroyable {
     registry.bind("gridColorBig", (v) => {
       grid.setBigColor(v);
     });
-
-    // ? Ortho side views only: behind objects like Blender, over them, or depth tested like a real plane.
-    const { gridSideViewLayerings } = Helpers.CONFIG;
-    gridFolder
-      .add(state, "gridSideViewLayering", gridSideViewLayerings)
-      .name("Side view layering");
-    registry.bind("gridSideViewLayering", (v) => {
-      grid.setSideViewLayering(v);
-    });
   }
 
   private addAxesFolder(
@@ -234,10 +238,10 @@ class Helpers implements Destroyable {
       axes.visible = v;
     });
 
-    // ? Off draws the axes over every object, on lets objects hide them like Blender.
+    // ? Off draws the axes over every object, on lets objects hide them like Blender. Ortho axis views use the grid's layering.
     axesFolder.add(state, "axesDepthTest").name("Hidden by objects");
     registry.bind("axesDepthTest", (v) => {
-      axes.material.depthTest = v;
+      axes.setDepthTest(v);
     });
 
     const { axisStateKeys } = Helpers.CONFIG;
