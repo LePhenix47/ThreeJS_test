@@ -6,7 +6,7 @@ import {
   BlenderGrid,
   BlenderViewport,
 } from "three-blender-controls";
-import type { AxisName } from "three-blender-controls";
+import type { AxisName, GridSideViewLayering } from "three-blender-controls";
 
 type HelpersState = {
   // ? Helpers origin, and how far above it the grid and axes sit
@@ -20,6 +20,7 @@ type HelpersState = {
   gridVisible: boolean;
   gridColorSmall: string;
   gridColorBig: string;
+  gridSideViewLayering: GridSideViewLayering;
 
   // ? Axes, all 3
   axesVisible: boolean;
@@ -39,6 +40,11 @@ type HelpersState = {
 class Helpers implements Destroyable {
   public static readonly CONFIG = {
     guiKey: "helpers-gui-state",
+    gridSideViewLayerings: [
+      "behind",
+      "onTop",
+      "depthTested",
+    ] satisfies GridSideViewLayering[],
     // ? One GUI subfolder per axis, each with its own state keys.
     axisStateKeys: {
       x: { showKey: "axesShowX", colorKey: "axesColorX" },
@@ -69,6 +75,7 @@ class Helpers implements Destroyable {
     gridVisible: true,
     gridColorSmall: BlenderGrid.CONFIG.defaults.colorSmall,
     gridColorBig: BlenderGrid.CONFIG.defaults.colorBig,
+    gridSideViewLayering: BlenderGrid.CONFIG.defaults.sideViewLayering,
 
     // ? Axes, all 3
     axesVisible: true,
@@ -202,6 +209,15 @@ class Helpers implements Destroyable {
     gridFolder.addColor(state, "gridColorBig").name("Big Color");
     registry.bind("gridColorBig", (v) => {
       grid.setBigColor(v);
+    });
+
+    // ? Ortho side views only: behind objects like Blender, over them, or depth tested like a real plane.
+    const { gridSideViewLayerings } = Helpers.CONFIG;
+    gridFolder
+      .add(state, "gridSideViewLayering", gridSideViewLayerings)
+      .name("Side view layering");
+    registry.bind("gridSideViewLayering", (v) => {
+      grid.setSideViewLayering(v);
     });
   }
 
