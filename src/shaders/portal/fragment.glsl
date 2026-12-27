@@ -27,6 +27,16 @@ vec3 frontEffectColor() {
         // ? noise seed 
     uTime * displacementSpeed));
 
+        // * Radial Glow
+    float distCenterCircular = distance(vUv, vec2(0.5));
+    float circleEdgeDistance = smoothstep(0.35, 0.5, distCenterCircular) * 2.0;
+
+    // * Bottom Glow
+    float distBottomLinear = 1.0 - vUv.y;
+    float bottomEdgeDistance = 1.0 - smoothstep(0.15, 0.25, distBottomLinear);
+
+    float outerGlow = bottomEdgeDistance + circleEdgeDistance;
+
     // * Strength
     float strengthFreq = 5.0;
     float strengthSpeed = 0.2;
@@ -36,19 +46,10 @@ vec3 frontEffectColor() {
         // ? noise seed 
     uTime * strengthSpeed));
 
+    strength += outerGlow;
     strength += step(-0.2, strength) * 0.8;
 
-    // * Radial Glow
-    float distCenterCircular = distance(vUv, vec2(0.5));
-    float circleEdgeDistance = smoothstep(0.35, 0.5, distCenterCircular) * 2.0;
-
-    // * Bottom Glow
-    float distBottomLinear = 1.0 - vUv.y;
-    float bottomEdgeDistance = 1.0 - smoothstep(0.15, 0.25, distBottomLinear);
-
-    float outerGlow = strength + bottomEdgeDistance + circleEdgeDistance;
-
-    vec3 color = vec3(outerGlow);
+    vec3 color = mix(uColorStart, uColorEnd, strength);
 
     return color;
 }
