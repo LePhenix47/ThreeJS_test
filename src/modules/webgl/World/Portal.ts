@@ -14,9 +14,15 @@ import { GlobalUniformsValues } from "../Experience/utils/GlobalUniforms";
 
 type PortalState = {
   visibility: boolean;
+  uColorStart: string;
+  uColorEnd: string;
 };
 
-type PortalUniforms = MapAsUniforms<{}> & GlobalUniformsValues;
+type PortalUniforms = MapAsUniforms<{
+  uColorStart: THREE.Color;
+  uColorEnd: THREE.Color;
+}> &
+  GlobalUniformsValues;
 
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
@@ -41,6 +47,8 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
   protected readonly DEBUG_DEFAULTS: PortalState = {
     visibility: true,
+    uColorStart: "#ff0000",
+    uColorEnd: "#0000ff",
   };
   protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
 
@@ -134,7 +142,14 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setPortalMaterial(): void {
+    const { uColorStart, uColorEnd } = this.DEBUG_DEFAULTS;
     this.uniforms = {
+      uColorStart: {
+        value: new THREE.Color(uColorStart),
+      },
+      uColorEnd: {
+        value: new THREE.Color(uColorEnd),
+      },
       ...this.globalUniforms,
     };
 
@@ -200,6 +215,16 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
     portalFolder.add(state, "visibility");
     registry.bind("visibility", this.setVisibility);
+
+    portalFolder.addColor(state, "uColorStart");
+    registry.bind("uColorStart", (v) => {
+      this.uniforms.uColorStart.value.set(v);
+    });
+
+    portalFolder.addColor(state, "uColorEnd");
+    registry.bind("uColorEnd", (v) => {
+      this.uniforms.uColorEnd.value.set(v);
+    });
   }
 
   public update(): void {}

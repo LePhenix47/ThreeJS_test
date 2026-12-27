@@ -1,6 +1,8 @@
 precision mediump float;
 
 uniform float uTime;
+uniform vec3 uColorStart;
+uniform vec3 uColorEnd;
 
 varying vec2 vUv;
 
