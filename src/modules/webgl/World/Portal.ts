@@ -129,8 +129,6 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setPortalMaterial(): void {
-    const { color, intensity } = Portal.CONFIG.blender.emissive;
-
     this.uniforms = {};
 
     const portalMaterial = new THREE.ShaderMaterial({
