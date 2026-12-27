@@ -10,12 +10,13 @@ import { MapAsUniforms } from "./types/uniforms";
 
 import vertexShader from "@shaders/portal/vertex.glsl";
 import fragmentShader from "@shaders/portal/fragment.glsl";
+import { GlobalUniformsValues } from "../Experience/utils/GlobalUniforms";
 
 type PortalState = {
   visibility: boolean;
 };
 
-type PortalUniforms = MapAsUniforms<{}>;
+type PortalUniforms = MapAsUniforms<{}> & GlobalUniformsValues;
 
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
@@ -65,6 +66,10 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
   private get debug() {
     return this.experience!.debug;
+  }
+
+  private get globalUniforms() {
+    return this.experience!.globalUniforms.uniforms;
   }
 
   constructor() {
@@ -129,7 +134,9 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   }
 
   private setPortalMaterial(): void {
-    this.uniforms = {};
+    this.uniforms = {
+      ...this.globalUniforms,
+    };
 
     const portalMaterial = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
