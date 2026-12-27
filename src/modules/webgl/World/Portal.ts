@@ -6,10 +6,16 @@ import {
   getBoundingBox3D,
   type BoundingBox3D,
 } from "@/utils/measures/bounding-box";
+import { MapAsUniforms } from "./types/uniforms";
+
+import vertexShader from "@shaders/portal/vertex.glsl";
+import fragmentShader from "@shaders/portal/fragment.glsl";
 
 type PortalState = {
   visibility: boolean;
 };
+
+type PortalUniforms = MapAsUniforms<{}>;
 
 class Portal extends GltfEntity implements Updatable, Destroyable {
   public static CONFIG = {
@@ -40,12 +46,14 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   private bakedTexture: THREE.Texture;
   private bakedMaterial: THREE.MeshBasicMaterial;
   private poleLightsMaterial: THREE.MeshStandardMaterial;
-  private portalMaterial: THREE.MeshStandardMaterial;
+  private portalMaterial: THREE.ShaderMaterial;
   protected model: THREE.Group;
 
   private bakedMesh: THREE.Mesh;
   private poleLightMeshes: THREE.Mesh[];
   private portalMesh: THREE.Mesh;
+
+  private uniforms: PortalUniforms;
 
   private get scene() {
     return this.experience!.scene;
@@ -123,10 +131,12 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   private setPortalMaterial(): void {
     const { color, intensity } = Portal.CONFIG.blender.emissive;
 
-    const portalMaterial = new THREE.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: intensity,
+    this.uniforms = {};
+
+    const portalMaterial = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader,
+      fragmentShader,
       side: THREE.DoubleSide,
     });
 
