@@ -30,11 +30,15 @@ void main() {
         // ? noise seed 
     uTime * strengthSpeed));
 
-    // * Glow
-    float distFromCenter = distance(vUv, vec2(0.5));
-    float edgeDistance = smoothstep(0.35, 0.5, distFromCenter) * 2.0;
+    // * Radial Glow
+    float distCenterCircular = distance(vUv, vec2(0.5));
+    float circleEdgeDistance = smoothstep(0.35, 0.5, distCenterCircular) * 2.0;
 
-    float outerGlow = strength + edgeDistance;
+    // * Bottom Glow
+    float distBottomLinear = 1.0 - vUv.y;
+    float bottomEdgeDistance = 1.0 - smoothstep(0.15, 0.25, distBottomLinear);
+
+    float outerGlow = strength + bottomEdgeDistance + circleEdgeDistance;
 
     vec3 color = gl_FrontFacing ? vec3(outerGlow) : vec3(0.5);
 
