@@ -4,12 +4,16 @@ uniform float uTime;
 
 varying vec2 vUv;
 
-// vec3 frontEffect(){}
-// vec3 backEffect(){}
-
 #include ../utils/perlin-noise/perlinClassic3D
 
-void main() {
+vec3 backEffect() {
+
+    vec3 color = vec3(0.5);
+
+    return color;
+}
+
+vec3 frontEffectColor() {
     // * Displacing UV
     vec2 displacedUv = vUv;
     float displacementSpeed = 0.1;
@@ -42,7 +46,13 @@ void main() {
 
     float outerGlow = strength + bottomEdgeDistance + circleEdgeDistance;
 
-    vec3 color = gl_FrontFacing ? vec3(outerGlow) : vec3(0.5);
+    vec3 color = vec3(outerGlow);
+
+    return color;
+}
+
+void main() {
+    vec3 color = gl_FrontFacing ? frontEffectColor() : backEffect();
 
     gl_FragColor = vec4(color, 1.0);
 
