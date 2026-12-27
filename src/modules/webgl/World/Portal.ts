@@ -53,9 +53,11 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
   protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
 
   private bakedTexture: THREE.Texture;
+
   private bakedMaterial: THREE.MeshBasicMaterial;
   private poleLightsMaterial: THREE.MeshStandardMaterial;
   private portalMaterial: THREE.ShaderMaterial;
+
   protected model: THREE.Group;
 
   private bakedMesh: THREE.Mesh;
@@ -153,14 +155,12 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
       ...this.globalUniforms,
     };
 
-    const portalMaterial = new THREE.ShaderMaterial({
+    this.portalMaterial = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader,
       fragmentShader,
       side: THREE.DoubleSide,
     });
-
-    this.portalMaterial = portalMaterial;
   }
 
   protected setModel(): void {
