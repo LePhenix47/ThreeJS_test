@@ -1,5 +1,7 @@
 precision mediump float;
 
+uniform float uTime;
+
 varying vec2 vUv;
 
 // vec3 frontEffect(){}
@@ -8,12 +10,35 @@ varying vec2 vUv;
 #include ../utils/perlin-noise/perlinClassic3D
 
 void main() {
-    float strength = perlinClassic3D(vec3(vUv * 5.0, 5.0));
+    // * Displacing UV
+    vec2 displacedUv = vUv;
+    float displacementSpeed = 0.1;
+    float displacementFreq = 5.0;
 
-    vec3 color = gl_FrontFacing ? vec3(1.0) : vec3(0.0);
+    displacedUv += perlinClassic3D(vec3(
+        // ? coords
+    displacedUv * displacementFreq,
+        // ? noise seed 
+    uTime * displacementSpeed));
 
-    vec2 testUv = vUv;
-    gl_FragColor = vec4(testUv, 0.0, 1.0);
+    // * Strength
+    float strengthFreq = 5.0;
+    float strengthSpeed = 0.2;
+    float strength = perlinClassic3D(vec3(
+        // ? coords
+    displacedUv * strengthFreq,
+        // ? noise seed 
+    uTime * strengthSpeed));
+
+    // * Glow
+    float distFromCenter = distance(vUv, vec2(0.5));
+    float edgeDistance = smoothstep(0.35, 0.5, distFromCenter) * 2.0;
+
+    float outerGlow = strength + edgeDistance;
+
+    vec3 color = gl_FrontFacing ? vec3(outerGlow) : vec3(0.5);
+
+    gl_FragColor = vec4(color, 1.0);
 
     // #include <tonemapping_fragment>
     #include <colorspace_fragment>
