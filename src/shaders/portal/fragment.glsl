@@ -49,6 +49,8 @@ vec3 frontEffectColor() {
     strength += outerGlow;
     strength += step(-0.2, strength) * 0.8;
 
+    strength = clamp(strength, 0.0, 1.0);
+
     vec3 color = mix(uColorStart, uColorEnd, strength);
 
     return color;
