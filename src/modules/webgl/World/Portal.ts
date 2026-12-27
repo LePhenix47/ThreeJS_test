@@ -47,8 +47,8 @@ class Portal extends GltfEntity implements Updatable, Destroyable {
 
   protected readonly DEBUG_DEFAULTS: PortalState = {
     visibility: true,
-    uColorStart: "#ff0000",
-    uColorEnd: "#0000ff",
+    uColorStart: "#9605fa",
+    uColorEnd: "#ffffff",
   };
   protected guiRegistry: GUIStateRegistry<PortalState> | null = null;
 
