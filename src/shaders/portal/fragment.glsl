@@ -30,6 +30,8 @@ void main() {
         // ? noise seed 
     uTime * strengthSpeed));
 
+    strength += step(-0.2, strength) * 0.8;
+
     // * Radial Glow
     float distCenterCircular = distance(vUv, vec2(0.5));
     float circleEdgeDistance = smoothstep(0.35, 0.5, distCenterCircular) * 2.0;
