@@ -2,6 +2,9 @@
 
 .index {
     grid-row: main;
+    // ? Grid items can't shrink below their content by default, here the <canvas> R3F sized in px:
+    // ? the canvas would never get narrower, only cropped. 0 lets it shrink and R3F resize it.
+    min-width: 0;
 }
 
 @view-transition {
