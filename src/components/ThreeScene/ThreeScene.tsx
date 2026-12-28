@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, useProgress } from "@react-three/drei";
+import { useProgress } from "@react-three/drei";
 import { Leva } from "leva";
 
 import Lights from "@/components/Lights/Lights";
+import PersistentOrbitControls from "@/components/PersistentOrbitControls/PersistentOrbitControls";
 import { useLoadingActions } from "@/stores/useLoadingStore";
 
 import "./ThreeScene.scss";
@@ -40,7 +41,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       <Leva hidden={!IS_DEBUG} />
 
       <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
-        <OrbitControls makeDefault />
+        <PersistentOrbitControls resetPosition={CAMERA_CONFIG.position} />
 
         <Lights />
 
