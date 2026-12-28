@@ -12,7 +12,7 @@ type SavedValues = Record<string, unknown>;
 
 /**
  * Makes a leva `useControls` schema persistent: inputs start from their saved values and save
- * every change under `storageKey`, in the session storage like `GUIStateRegistry`.
+ * every change under `storageKey`, in the session storage.
  * Only inputs written as objects with a `value` are persisted.
  *
  * @example
