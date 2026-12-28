@@ -40,6 +40,8 @@ class Camera implements Resizable, Updatable, Destroyable {
       z: -14,
     },
     target: { x: 0, y: 4.3, z: 0 },
+    // ? Orbit distance to the target. The max stays under `far`, or zooming out would clip the scene.
+    distance: { min: 2, max: 25 },
   } as const;
 
   private readonly experience: Experience | null;
@@ -114,8 +116,12 @@ class Camera implements Resizable, Updatable, Destroyable {
 
   // ? The lib creates the orthographic counterpart and does the swap (Numpad 5, Auto Perspective).
   private setControls(): void {
+    const { min, max } = Camera.CONFIG.distance;
+
     const controls = new BlenderControls(this.perspectiveCamera, this.canvas);
     controls.enableDamping = false;
+    controls.minDistance = min;
+    controls.maxDistance = max;
 
     this.controls = controls;
   }
