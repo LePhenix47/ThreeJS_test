@@ -13,7 +13,7 @@ type SavedValues = Record<string, unknown>;
 /**
  * Makes a leva `useControls` schema persistent: inputs start from their saved values and save
  * every change under `storageKey`, in the session storage.
- * Only inputs written as objects with a `value` are persisted.
+ * Only inputs written as objects with a `value` are persisted, inside `folder()`s too.
  *
  * @example
  * const schema = usePersistentSchema("lights-gui-state", { intensity: { value: 1, min: 0, max: 5 } });
@@ -30,11 +30,30 @@ function hasValue(input: unknown): input is { value: unknown } {
   return typeof input === "object" && input !== null && "value" in input;
 }
 
+// ? What leva's `folder()` returns: the inputs it groups sit in `schema`.
+function isFolder(input: unknown): input is { schema: Record<string, unknown> } {
+  return typeof input === "object" && input !== null && "schema" in input && "settings" in input;
+}
+
 function withPersistence<S extends LevaSchema>(storageKey: string, schema: S): S {
   const savedValues: SavedValues = WebStorage.getKey<SavedValues>(storageKey, true) ?? {};
+
+  return persistInputs(storageKey, schema, savedValues) as S;
+}
+
+/** Adds saving to every input of `schema`, folders included. leva names inputs uniquely across folders, so the saved values stay flat. */
+function persistInputs(
+  storageKey: string,
+  schema: Record<string, unknown>,
+  savedValues: SavedValues,
+): Record<string, unknown> {
   const persistentSchema: Record<string, unknown> = { ...schema };
 
   for (const [name, input] of Object.entries(schema)) {
+    if (isFolder(input)) {
+      persistentSchema[name] = { ...input, schema: persistInputs(storageKey, input.schema, savedValues) };
+      continue;
+    }
     if (!hasValue(input)) continue;
 
     persistentSchema[name] = {
@@ -50,5 +69,5 @@ function withPersistence<S extends LevaSchema>(storageKey: string, schema: S): S
   }
 
   // ? Same keys and value types as `schema`, so leva infers the same types from it.
-  return persistentSchema as S;
+  return persistentSchema;
 }
