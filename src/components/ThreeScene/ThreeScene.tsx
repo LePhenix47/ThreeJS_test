@@ -2,7 +2,9 @@ import { useEffect } from "react";
 
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
+import { Leva } from "leva";
 
+import Lights from "@/components/Lights/Lights";
 import { useLoadingActions } from "@/stores/useLoadingStore";
 
 import "./ThreeScene.scss";
@@ -18,6 +20,9 @@ const CAMERA_CONFIG = {
   position: [3, 2, 6],
 } as const;
 
+// ? Same switch as the vanilla templates: the debug panel only shows with ?debug=true.
+const IS_DEBUG: boolean = new URLSearchParams(location.search).get("debug") === "true";
+
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   // ? drei's loading tracker, it follows three's default LoadingManager used by every R3F loader.
   const { active, progress } = useProgress();
@@ -30,17 +35,21 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
   }, [active, progress, setLoading, setProgress]);
 
   return (
-    <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
-      <OrbitControls makeDefault />
+    <>
+      {/* ? Outside <Canvas>: the panel is DOM, only three objects go inside. */}
+      <Leva hidden={!IS_DEBUG} />
 
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[1, 2, 3]} intensity={1.5} />
+      <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
+        <OrbitControls makeDefault />
 
-      <mesh>
-        <boxGeometry />
-        <meshStandardMaterial color="mediumpurple" />
-      </mesh>
-    </Canvas>
+        <Lights />
+
+        <mesh>
+          <boxGeometry />
+          <meshStandardMaterial color="mediumpurple" />
+        </mesh>
+      </Canvas>
+    </>
   );
 }
 
