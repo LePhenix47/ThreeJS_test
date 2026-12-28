@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ComponentRef } from "react";
+import { useEffect, useState } from "react";
 
 import type * as THREE from "three";
-import { OrbitControls } from "@react-three/drei";
+import type { BlenderControls as BlenderControlsImpl } from "three-blender-controls";
+import { BlenderControls } from "three-blender-controls/r3f";
 import { button, useControls } from "leva";
 
 import { WebStorage } from "@lephenix47/webstorage-utility";
@@ -9,7 +10,7 @@ import Debounce from "@/utils/classes/debounce";
 
 type Vector3Tuple = readonly [number, number, number];
 
-type PersistentOrbitControlsProps = {
+type PersistentBlenderControlsProps = {
   /** Where "Reset camera" puts the camera. */
   resetPosition: Vector3Tuple;
   /** What "Reset camera" makes it orbit around. */
@@ -25,38 +26,37 @@ const CAMERA_STATE_KEY = "three-camera-state";
 const SAVE_DELAY = 150;
 
 /**
- * drei's `OrbitControls` (as the default controls) that saves the camera position and target,
+ * The lib's `BlenderControls` (as the default controls) that saves the camera position and target,
  * restores them on load, and adds a "Reset camera" button to the debug panel.
  */
-function PersistentOrbitControls({
+function PersistentBlenderControls({
   resetPosition,
   resetTarget = [0, 0, 0],
-}: PersistentOrbitControlsProps) {
-  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+}: PersistentBlenderControlsProps) {
+  // ? State, not a ref: the instance only exists after the lib component's effect, this re-renders once it does.
+  const [controls, setControls] = useState<BlenderControlsImpl | null>(null);
 
   useControls("Camera", {
     "Reset camera": button(() => {
-      const controls = controlsRef.current;
       if (!controls) return;
 
-      controls.object.position.set(...resetPosition);
-      controls.target.set(...resetTarget);
+      const { camera, target, worldUp } = controls;
+      camera.position.set(...resetPosition);
+      // ? Orbiting over the top turns `up` with the camera, left as is the reset view comes out rolled.
+      camera.up.copy(worldUp);
+      target.set(...resetTarget);
       // ? Fires `change`, so the reset view gets saved too.
       controls.update();
     }),
-  });
+  }, [controls]);
 
   useEffect(() => {
-    const controls = controlsRef.current;
     if (!controls) return;
 
-    const savedState = WebStorage.getKey<CameraState | null>(
-      CAMERA_STATE_KEY,
-      true,
-    );
+    const savedState = WebStorage.getKey<CameraState | null>(CAMERA_STATE_KEY, true);
     if (savedState) {
       const { position, target } = savedState;
-      controls.object.position.copy(position);
+      controls.camera.position.copy(position);
       controls.target.copy(target);
       controls.update();
     }
@@ -65,7 +65,7 @@ function PersistentOrbitControls({
 
     const saveCameraState = (): void => {
       debounce.call(() => {
-        const { x: px, y: py, z: pz } = controls.object.position;
+        const { x: px, y: py, z: pz } = controls.camera.position;
         const { x: tx, y: ty, z: tz } = controls.target;
 
         const data: CameraState = {
@@ -83,9 +83,9 @@ function PersistentOrbitControls({
       debounce.cancel();
       controls.removeEventListener("change", saveCameraState);
     };
-  }, []);
+  }, [controls]);
 
-  return <OrbitControls ref={controlsRef} makeDefault />;
+  return <BlenderControls ref={setControls} makeDefault />;
 }
 
-export default PersistentOrbitControls;
+export default PersistentBlenderControls;
