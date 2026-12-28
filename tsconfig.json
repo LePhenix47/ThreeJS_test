@@ -8,7 +8,7 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "lib": [
-      "ES2020",
+      "ES2022",
       "DOM",
       "DOM.Iterable"
     ],
@@ -30,16 +30,19 @@
         "./src/*"
       ],
       "@assets/*": [
-        "./src/assets/*"
+        "./assets/*"
       ],
       "@components/*": [
         "./src/components/*"
       ],
+      "@modules/*": [
+        "./src/modules/*"
+      ],
+      "@shaders/*": [
+        "./src/shaders/*"
+      ],
       "@pages/*": [
         "./src/pages/*"
-      ],
-      "@public/*": [
-        "./public/*"
       ],
       "@sass/*": [
         "./src/sass/*"
@@ -63,6 +66,9 @@
     "strict": false,
     "strictNullChecks": true,
     "target": "ESNext",
+    "types": [
+      "vite-plugin-glsl/ext"
+    ],
     "useDefineForClassFields": true
   },
   "include": [

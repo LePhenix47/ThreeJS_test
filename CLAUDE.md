@@ -1,5 +1,9 @@
 # ThreeJS Test Project
 
+## All Claude Responses
+
+Apply `.claude/skills/unslop/SKILL.md` to everything. Chat replies, docs, commits, PR text. Strip AI tells always.
+
 ## CRITICAL: Mandatory Workflow
 
 **BEFORE modifying ANY file, you MUST follow this exact process:**
@@ -8,15 +12,13 @@
 
 Based on the file extension/type you're working on, read **ALL** skills (not just some):
 
-| File Type | Skills to Read (ALL of them) |
-|-----------|------------------------------|
-| `.tsx` components | Read ALL files in `.claude/skills/react/` AND `.claude/skills/typescript/` AND `.claude/skills/sass/` |
-| `.ts` files | Read ALL files in `.claude/skills/typescript/` |
-| `.scss` files | Read ALL files in `.claude/skills/sass/` |
-| Zustand stores | Read ALL files in `.claude/skills/zustand/` AND `.claude/skills/typescript/` |
-| Git commits | Read `.claude/skills/git/commit-message-format/SKILL.md` |
-| Tauri v2 code | Read ALL files in `.claude/skills/tauri-v2/` |
-| Rust code | Read ALL files in `.claude/skills/rust/` |
+| File Type                         | Skills to Read (ALL of them)                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `.tsx` components                 | Read ALL files in `.claude/skills/react/` AND `.claude/skills/typescript/` AND `.claude/skills/sass/` |
+| `.ts` files                       | Read ALL files in `.claude/skills/typescript/`                                                        |
+| `.scss` files                     | Read ALL files in `.claude/skills/sass/`                                                              |
+| Zustand stores                    | Read ALL files in `.claude/skills/zustand/` AND `.claude/skills/typescript/`                          |
+| Git commits                       | Read `.claude/skills/git/commit-message-format/SKILL.md`                                              |
 
 **You MUST read ALL skills in the category, not pick and choose. Reading 3/5 skills means you'll miss 2 important conventions.**
 
@@ -77,31 +79,28 @@ If you modify code without reading ALL relevant skills first, you WILL:
 
 ## Tech Stack
 
-- **Frontend**: React 18 + TypeScript + Vite
+- **Frontend**: React 19 + TypeScript + Vite
 - **State**: Zustand
 - **Styling**: SCSS with BEM naming convention
-- **3D**: Three.js
-- **Backend**: Tauri v2 (Rust)
-- **Audio/Speech**: Vosk-rs, Whisper-rs
+- **3D**: Three.js through React Three Fiber (`@react-three/fiber`) and drei (`@react-three/drei`)
 
 ## Project Structure
 
 ```
 src/
-├── app/
-│   ├── components/    # React components (.tsx + .scss)
-│   ├── stores/        # Zustand stores
-│   └── sass/          # Global SCSS (variables, mixins, utils)
-├── assets/            # Static assets
-└── main.tsx           # Entry point
-
-src-tauri/             # Rust backend (Tauri v2)
+├── components/         # React components (.tsx + .scss), ThreeScene holds the R3F <Canvas>
+├── routes/              # TanStack Router routes
+├── sass/                # Global SCSS (variables, mixins, themes)
+├── stores/              # Zustand stores
+├── utils/               # Shared TS utilities (enums, placement, numbers, ...)
+├── shaders/              # .glsl shader files
+└── main.tsx              # Entry point
 ```
 
 ## Environment Variables
 
 See [.env.example](.env.example) for required variables.
-- `VITE_BASE_PATH`: Required for routing
+- `VITE_BASE_PATH`: Required for routing (read in code as `env.BASE_PATH`, see the `env-variables` skill)
 
 ## Core Principles
 
@@ -114,7 +113,7 @@ See [.env.example](.env.example) for required variables.
 ## Available Skills
 
 <details>
-<summary><strong>React Skills (9 files)</strong></summary>
+<summary><strong>React Skills (5 files)</strong></summary>
 
 - `env-variables` - Environment variable handling
 - `event-listener-cleanup` - Cleanup side effects in useEffect
@@ -124,7 +123,7 @@ See [.env.example](.env.example) for required variables.
 </details>
 
 <details>
-<summary><strong>TypeScript Skills (7 files)</strong></summary>
+<summary><strong>TypeScript Skills (10 files)</strong></summary>
 
 - `destructure-objects-always` - Always destructure objects
 - `map-vs-switch-lookup` - Prefer Maps for lookups
@@ -133,6 +132,9 @@ See [.env.example](.env.example) for required variables.
 - `type-vs-interface` - When to use each
 - `use-guard-clauses` - Early returns, no nesting
 - `use-optional-chaining` - Use `?.` operator
+- `config-key-subset-typing` - Type a config's keys against a subset of another type's keys
+- `comment-prefixes` - Better Comments convention (`?`/`*`/`!`/`TODO`). When and how to use each prefix
+- `layered-enums` - Split a flat enum into structural + semantic layers for indexing matrices/packed data
 </details>
 
 <details>
@@ -161,33 +163,11 @@ See [.env.example](.env.example) for required variables.
 </details>
 
 <details>
-<summary><strong>Tauri v2 Skills (3 files)</strong></summary>
-
-- `command-structure` - Command patterns
-- `event-emission` - Event system
-- `path-resolution` - Path handling
-</details>
-
-<details>
-<summary><strong>Rust Skills (2 files)</strong></summary>
-
-- `no-unwrap-production` - Proper error handling
-- `result-error-handling` - Result<T, E> patterns
-</details>
-
-<details>
-<summary><strong>Audio/Speech Skills (4 files)</strong></summary>
-
-- `vosk-rs/streaming-chunks` - Streaming audio
-- `whisper-rs/audio-preparation` - Audio preprocessing
-- `whisper-rs/model-loading` - Model initialization
-</details>
-
-<details>
 <summary><strong>Git Skills (1 file)</strong></summary>
 
 - `commit-message-format` - Conventional commits
 </details>
+
 
 ## Reminder
 
