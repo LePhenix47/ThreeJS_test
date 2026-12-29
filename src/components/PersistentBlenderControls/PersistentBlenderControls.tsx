@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type * as THREE from "three";
-import type { BlenderControls as BlenderControlsImpl } from "three-blender-controls";
-import { BlenderControls } from "three-blender-controls/r3f";
+import { BlenderControls, type BlenderControlsImpl } from "three-blender-controls/r3f";
 import { button, useControls } from "leva";
 
 import { WebStorage } from "@lephenix47/webstorage-utility";

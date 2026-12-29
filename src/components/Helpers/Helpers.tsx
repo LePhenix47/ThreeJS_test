@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 
-import {
-  BlenderAxes,
-  BlenderGrid,
-  BlenderViewport as BlenderViewportImpl,
-} from "three-blender-controls";
+import { BlenderAxes, BlenderGrid } from "three-blender-controls";
 import type { GridSideViewLayering } from "three-blender-controls";
-import { BlenderViewport } from "three-blender-controls/r3f";
+import { BlenderViewport, BlenderViewportImpl } from "three-blender-controls/r3f";
 import { folder, useControls } from "leva";
 
 import { usePersistentSchema } from "@/hooks/usePersistentSchema";
