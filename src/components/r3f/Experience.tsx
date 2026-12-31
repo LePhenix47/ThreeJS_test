@@ -18,7 +18,7 @@ function Experience() {
       <Lights />
 
       <group>
-        <mesh rotation-x={THREE.MathUtils.degToRad(45)}>
+        <mesh rotation={[THREE.MathUtils.degToRad(45), 0, 0]}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
         </mesh>
