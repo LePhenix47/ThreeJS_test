@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ViewGizmo } from "three-blender-controls/r3f";
 import { CAMERA_CONFIG } from "../ThreeScene/ThreeScene";
 
+import * as THREE from "three";
+
 function Experience() {
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
   return (
@@ -16,14 +18,14 @@ function Experience() {
       <Lights />
 
       <group>
-        <mesh>
+        <mesh rotation-x={THREE.MathUtils.degToRad(45)}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
         </mesh>
 
         <mesh
           position={[1, 1, 1]}
-          scale={[3, 2, 1]}
+          scale={0.5}
           onPointerEnter={(e) => {
             setHasActiveSphere(true);
           }}
@@ -38,10 +40,7 @@ function Experience() {
           }}
         >
           <sphereGeometry args={[1, 32, 32]} />
-          <meshStandardMaterial
-            color={hasActiveSphere ? "blue" : "red"}
-            wireframe
-          />
+          <meshStandardMaterial color={hasActiveSphere ? "blue" : "red"} />
         </mesh>
       </group>
     </>
