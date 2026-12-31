@@ -24,6 +24,14 @@ function Experience() {
         </mesh>
 
         <mesh
+          rotation={[THREE.MathUtils.degToRad(-90), 0, 0]}
+          position={[-1, 1, 1]}
+        >
+          <planeGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="greenyellow" />
+        </mesh>
+
+        <mesh
           position={[1, 1, 1]}
           scale={0.5}
           onPointerEnter={(e) => {
