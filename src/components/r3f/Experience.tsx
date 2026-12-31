@@ -11,13 +11,19 @@ import { RootState, useFrame } from "@react-three/fiber";
 function Experience() {
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
 
+  const groupRef = useRef<THREE.Group>(null);
   const cubeMeshRef = useRef<THREE.Mesh>(null);
 
-  useFrame((_state: RootState, delta: number, frame?: XRFrame) => {
+  useFrame(({ clock }, delta: number, frame?: XRFrame) => {
     const cubeMesh = cubeMeshRef.current;
-    if (!cubeMesh) return;
+    if (cubeMesh) {
+      cubeMesh.rotation.y += delta;
+    }
 
-    cubeMesh.rotation.y += 0.1 * delta;
+    const group = groupRef.current;
+    if (group) {
+      group.rotation.z = Math.sin(clock.elapsedTime);
+    }
   });
 
   return (
@@ -28,7 +34,7 @@ function Experience() {
 
       <Lights />
 
-      <group>
+      <group ref={groupRef}>
         <mesh rotation-x={0} position={[0, 0.5, 0]} ref={cubeMeshRef}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
