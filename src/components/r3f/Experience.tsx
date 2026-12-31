@@ -1,7 +1,7 @@
 import Helpers from "@/components/r3f/Helpers/Helpers";
 import Lights from "@/components/r3f/Lights/Lights";
 import PersistentBlenderControls from "@/components/r3f/PersistentBlenderControls/PersistentBlenderControls";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ViewGizmo } from "three-blender-controls/r3f";
 import { CAMERA_CONFIG } from "../ThreeScene/ThreeScene";
 
@@ -9,6 +9,9 @@ import * as THREE from "three";
 
 function Experience() {
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
+
+  const cubeMeshRef = useRef<THREE.Mesh>(null);
+
   return (
     <>
       <PersistentBlenderControls resetPosition={CAMERA_CONFIG.position} />
@@ -18,21 +21,22 @@ function Experience() {
       <Lights />
 
       <group>
-        <mesh rotation={[THREE.MathUtils.degToRad(45), 0, 0]}>
+        <mesh rotation-x={0} position={[0, 0.5, 0]} ref={cubeMeshRef}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
         </mesh>
 
         <mesh
           rotation={[THREE.MathUtils.degToRad(-90), 0, 0]}
-          position={[-1, 1, 1]}
+          position={[0, 0, 0]}
+          scale={10}
         >
           <planeGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="greenyellow" />
         </mesh>
 
         <mesh
-          position={[1, 1, 1]}
+          position={[1, 0.5, 1]}
           scale={0.5}
           onPointerEnter={(e) => {
             setHasActiveSphere(true);
