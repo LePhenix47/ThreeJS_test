@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
@@ -29,6 +29,8 @@ const IS_DEBUG: boolean =
   new URLSearchParams(location.search).get("debug") === "true";
 
 function ThreeScene({ className = "" }: ThreeSceneProps) {
+  const [hasActiveSphere, setHasActiveSphere] = useState(false);
+
   // ? drei's loading tracker, it follows three's default LoadingManager used by every R3F loader.
   const { active, progress } = useProgress();
   const { setLoading, setProgress } = useLoadingActions();
@@ -57,9 +59,23 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
             <meshStandardMaterial color="mediumpurple" />
           </mesh>
 
-          <mesh position={[1, 1, 1]}>
+          <mesh
+            position={[1, 1, 1]}
+            onPointerEnter={(e) => {
+              setHasActiveSphere(true);
+            }}
+            // onPointerUp={(e) => {
+            //   setHasActiveSphere(false);
+            // }}
+            onPointerLeave={(e) => {
+              setHasActiveSphere(false);
+            }}
+            onPointerCancel={(e) => {
+              setHasActiveSphere(false);
+            }}
+          >
             <sphereGeometry />
-            <meshStandardMaterial color="red" />
+            <meshStandardMaterial color={hasActiveSphere ? "blue" : "red"} />
           </mesh>
         </group>
       </Canvas>
