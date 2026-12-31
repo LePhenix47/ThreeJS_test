@@ -6,11 +6,19 @@ import { ViewGizmo } from "three-blender-controls/r3f";
 import { CAMERA_CONFIG } from "../ThreeScene/ThreeScene";
 
 import * as THREE from "three";
+import { RootState, useFrame } from "@react-three/fiber";
 
 function Experience() {
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
 
   const cubeMeshRef = useRef<THREE.Mesh>(null);
+
+  useFrame((_state: RootState, delta: number, frame?: XRFrame) => {
+    const cubeMesh = cubeMeshRef.current;
+    if (!cubeMesh) return;
+
+    cubeMesh.rotation.y += 0.1 * delta;
+  });
 
   return (
     <>
