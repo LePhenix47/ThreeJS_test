@@ -17,12 +17,13 @@ function Experience() {
 
       <group>
         <mesh>
-          <boxGeometry />
+          <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
         </mesh>
 
         <mesh
           position={[1, 1, 1]}
+          scale={[3, 2, 1]}
           onPointerEnter={(e) => {
             setHasActiveSphere(true);
           }}
@@ -36,8 +37,11 @@ function Experience() {
             setHasActiveSphere(false);
           }}
         >
-          <sphereGeometry />
-          <meshStandardMaterial color={hasActiveSphere ? "blue" : "red"} />
+          <sphereGeometry args={[1, 32, 32]} />
+          <meshStandardMaterial
+            color={hasActiveSphere ? "blue" : "red"}
+            wireframe
+          />
         </mesh>
       </group>
     </>
