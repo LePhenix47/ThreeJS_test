@@ -51,10 +51,17 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
 
         <Lights />
 
-        <mesh>
-          <boxGeometry />
-          <meshStandardMaterial color="mediumpurple" />
-        </mesh>
+        <group>
+          <mesh>
+            <boxGeometry />
+            <meshStandardMaterial color="mediumpurple" />
+          </mesh>
+
+          <mesh position={[1, 1, 1]}>
+            <sphereGeometry />
+            <meshStandardMaterial color="red" />
+          </mesh>
+        </group>
       </Canvas>
     </>
   );
