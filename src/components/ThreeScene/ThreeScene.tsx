@@ -4,8 +4,8 @@ import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Leva } from "leva";
 
-import Lights from "@/components/Lights/Lights";
-import PersistentOrbitControls from "@/components/PersistentOrbitControls/PersistentOrbitControls";
+import Lights from "@/components/r3f/Lights/Lights";
+import PersistentOrbitControls from "@/components/r3f/PersistentOrbitControls/PersistentOrbitControls";
 import { useLoadingActions } from "@/stores/useLoadingStore";
 
 import "./ThreeScene.scss";
@@ -22,7 +22,8 @@ const CAMERA_CONFIG = {
 } as const;
 
 // ? Same switch as the vanilla templates: the debug panel only shows with ?debug=true.
-const IS_DEBUG: boolean = new URLSearchParams(location.search).get("debug") === "true";
+const IS_DEBUG: boolean =
+  new URLSearchParams(location.search).get("debug") === "true";
 
 function ThreeScene({ className = "" }: ThreeSceneProps) {
   // ? drei's loading tracker, it follows three's default LoadingManager used by every R3F loader.
