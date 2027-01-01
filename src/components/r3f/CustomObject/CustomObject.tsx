@@ -49,7 +49,7 @@ function CustomObject() {
 
   return (
     <mesh position={[0, 0.5, 0]}>
-      <bufferGeometry>
+      <bufferGeometry ref={geometryRef}>
         <bufferAttribute
           attach={"attributes-position"}
           args={[positionsArray, VEC3_STRIDE]}
