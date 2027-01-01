@@ -6,24 +6,26 @@ import { ViewGizmo } from "three-blender-controls/r3f";
 import { CAMERA_CONFIG } from "../ThreeScene/ThreeScene";
 
 import * as THREE from "three";
-import { RootState, useFrame } from "@react-three/fiber";
+import { useThree, useFrame } from "@react-three/fiber";
+import CustomObject from "./CustomObject/CustomObject";
 
 function Experience() {
+  const three = useThree();
+
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
 
   const groupRef = useRef<THREE.Group>(null);
   const cubeMeshRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }, delta: number, frame?: XRFrame) => {
-    const cubeMesh = cubeMeshRef.current;
-    if (cubeMesh) {
-      cubeMesh.rotation.y += delta;
-    }
-
-    const group = groupRef.current;
-    if (group) {
-      group.rotation.z = Math.sin(clock.elapsedTime);
-    }
+    // const cubeMesh = cubeMeshRef.current;
+    // if (cubeMesh) {
+    //   cubeMesh.rotation.y += delta;
+    // }
+    // const group = groupRef.current;
+    // if (group) {
+    //   group.rotation.z = Math.sin(clock.elapsedTime);
+    // }
   });
 
   return (
@@ -31,11 +33,12 @@ function Experience() {
       <PersistentBlenderControls resetPosition={CAMERA_CONFIG.position} />
       <Helpers />
       <ViewGizmo />
-
       <Lights />
 
+      <CustomObject />
+
       <group ref={groupRef}>
-        <mesh rotation-x={0} position={[0, 0.5, 0]} ref={cubeMeshRef}>
+        <mesh rotation-x={0} position={[4, 0.5, 0]} ref={cubeMeshRef}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="mediumpurple" />
         </mesh>
