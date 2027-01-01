@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
-
+import { folder, useControls } from "leva";
 import { BlenderAxes, BlenderGrid } from "three-blender-controls";
 import type { GridSideViewLayering } from "three-blender-controls";
-import { BlenderViewport, BlenderViewportImpl } from "three-blender-controls/r3f";
-import { folder, useControls } from "leva";
+import { BlenderViewportImpl, type BlenderViewportProps } from "three-blender-controls/r3f";
 
 import { usePersistentSchema } from "@/hooks/usePersistentSchema";
 
@@ -18,11 +16,15 @@ const { defaults: viewportDefaults } = BlenderViewportImpl.CONFIG;
 const { defaults: gridDefaults } = BlenderGrid.CONFIG;
 const { defaults: axesDefaults } = BlenderAxes.CONFIG;
 
-/** Blender's grid and axes, with the same debug panel as the vanilla template's `Helpers`. */
-function Helpers() {
-  // ? State, not a ref: the viewport only exists after the lib component's effect.
-  const [viewport, setViewport] = useState<BlenderViewportImpl | null>(null);
+type HelpersControls = {
+  // ? Not viewport options: whole grid and whole axes visibility live on the objects themselves.
+  gridVisible: boolean;
+  axesVisible: boolean;
+  viewportProps: Pick<BlenderViewportProps, "position" | "gridLift" | "axesLift" | "grid" | "axes">;
+};
 
+/** The vanilla template's `Helpers` panel: Blender's grid and axes, as <BlenderViewport> props. */
+export function useHelpersControls(): HelpersControls {
   const guiSchema = usePersistentSchema(GUI_STORAGE_KEY, {
     // ? Ortho axis views only, grid and axes: behind objects like Blender, over them, or depth tested like a real plane.
     sideViewLayering: {
@@ -78,30 +80,21 @@ function Helpers() {
     axesColorZ,
   } = useControls("Helpers", guiSchema, { collapsed: true });
 
-  // ? Not viewport options: whole grid and whole axes visibility live on the objects themselves.
-  useEffect(() => {
-    if (!viewport) return;
-
-    viewport.grid.visible = gridVisible;
-    viewport.axes.visible = axesVisible;
-  }, [viewport, gridVisible, axesVisible]);
-
-  return (
-    <BlenderViewport
-      ref={setViewport}
-      position={helpersPosition}
-      gridLift={gridLift}
-      axesLift={axesLift}
-      grid={{ colorSmall: gridColorSmall, colorBig: gridColorBig, sideViewLayering }}
-      axes={{
+  return {
+    gridVisible,
+    axesVisible,
+    viewportProps: {
+      position: helpersPosition,
+      gridLift,
+      axesLift,
+      grid: { colorSmall: gridColorSmall, colorBig: gridColorBig, sideViewLayering },
+      axes: {
         colorX: axesColorX,
         colorY: axesColorY,
         colorZ: axesColorZ,
         depthTest: axesDepthTest,
         visibleAxes: { x: axesShowX, y: axesShowY, z: axesShowZ },
-      }}
-    />
-  );
+      },
+    },
+  };
 }
-
-export default Helpers;
