@@ -47,7 +47,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
         className={`three-scene ${className}`}
         camera={CAMERA_CONFIG}
         gl={{
-          toneMapping: THREE.CineonToneMapping,
+          toneMapping: THREE.ACESFilmicToneMapping,
           outputColorSpace: THREE.SRGBColorSpace,
         }}
       >
