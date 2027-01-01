@@ -47,6 +47,7 @@
     "leva": "^0.10.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-error-boundary": "^6.1.7",
     "three": "0.186.1",
     "three-blender-controls": "link:three-blender-controls",
     "vite-plugin-glsl": "^1.6.1",
