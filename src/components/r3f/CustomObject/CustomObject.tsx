@@ -52,7 +52,7 @@ function CustomObject() {
       <bufferGeometry ref={geometryRef}>
         <bufferAttribute
           attach={"attributes-position"}
-          // args={[positionsArray, VEC3_STRIDE]}
+          args={[positionsArray, VEC3_STRIDE]}
         />
       </bufferGeometry>
 
