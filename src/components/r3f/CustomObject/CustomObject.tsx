@@ -2,7 +2,7 @@ import Enum from "@/utils/enums";
 import { SpaceEnum } from "@/utils/enums/space-color";
 import { VerticesCount } from "@/utils/enums/vertices";
 import { randomInRange } from "@/utils/numbers/range";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import * as THREE from "three";
 
@@ -37,6 +37,15 @@ function CustomObject() {
 
     return array;
   }, []);
+
+  const geometryRef = useRef<THREE.BufferGeometry>(null);
+
+  useLayoutEffect(() => {
+    const bufferGeometry = geometryRef.current;
+    if (!bufferGeometry) return;
+
+    bufferGeometry.computeVertexNormals();
+  }, [positionsArray]);
 
   return (
     <mesh position={[0, 0.5, 0]}>
