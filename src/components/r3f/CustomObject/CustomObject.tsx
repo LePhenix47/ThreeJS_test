@@ -6,19 +6,18 @@ import { useMemo } from "react";
 
 import * as THREE from "three";
 
+const VERTICES_COUNT: number = 10 * VerticesCount.Triangle;
+const VEC3_STRIDE: number = Enum.length(SpaceEnum);
+
 function CustomObject() {
-  const verticesCount: number = 10 * VerticesCount.Triangle;
-
-  const vec3Stride: number = Enum.length(SpaceEnum);
-
   const positionsArray = useMemo(() => {
-    const array = new Float32Array(verticesCount * vec3Stride);
+    const array = new Float32Array(VERTICES_COUNT * VEC3_STRIDE);
 
     const max: number = 3 / 2;
     const min: number = -max;
 
-    for (let i = 0; i < verticesCount; i++) {
-      const i3: number = i * vec3Stride;
+    for (let i = 0; i < VERTICES_COUNT; i++) {
+      const i3: number = i * VEC3_STRIDE;
 
       array[i3 + SpaceEnum.X] = randomInRange({
         min,
@@ -44,7 +43,7 @@ function CustomObject() {
       <bufferGeometry>
         <bufferAttribute
           attach={"attributes-position"}
-          args={[positionsArray, vec3Stride]}
+          args={[positionsArray, VEC3_STRIDE]}
         />
       </bufferGeometry>
 
