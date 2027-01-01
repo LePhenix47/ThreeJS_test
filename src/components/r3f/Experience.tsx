@@ -53,7 +53,7 @@ function Experience() {
         </mesh>
 
         <mesh
-          position={[1, 0.5, 1]}
+          position={[-4, 0.5, 0]}
           scale={0.5}
           onPointerEnter={(e) => {
             setHasActiveSphere(true);
@@ -69,7 +69,7 @@ function Experience() {
           }}
         >
           <sphereGeometry args={[1, 32, 32]} />
-          <meshStandardMaterial color={hasActiveSphere ? "blue" : "red"} />
+          <meshStandardMaterial color={hasActiveSphere ? "cyan" : "yellow"} />
         </mesh>
       </group>
     </>
