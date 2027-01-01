@@ -12,12 +12,12 @@ function CustomObject() {
   const vec3Stride: number = Enum.length(SpaceEnum);
 
   const positionsArray = useMemo(() => {
-    const array = new Float32Array(verticesCount);
+    const array = new Float32Array(verticesCount * vec3Stride);
 
     const max: number = 3 / 2;
     const min: number = -max;
 
-    for (let i = 0; i < array.length; i++) {
+    for (let i = 0; i < verticesCount; i++) {
       const i3: number = i * vec3Stride;
 
       array[i3 + SpaceEnum.X] = randomInRange({
@@ -44,7 +44,6 @@ function CustomObject() {
       <bufferGeometry>
         <bufferAttribute
           attach={"attributes-position"}
-          count={verticesCount}
           args={[positionsArray, vec3Stride]}
         />
       </bufferGeometry>
