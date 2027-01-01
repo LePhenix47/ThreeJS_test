@@ -44,6 +44,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       <Leva hidden={!IS_DEBUG} />
 
       <Canvas
+        dpr={[1, 2]}
         className={`three-scene ${className}`}
         camera={CAMERA_CONFIG}
         gl={{
