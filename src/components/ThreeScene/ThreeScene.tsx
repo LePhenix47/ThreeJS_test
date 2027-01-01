@@ -10,6 +10,8 @@ import { useLoadingActions } from "@/stores/useLoadingStore";
 import "./ThreeScene.scss";
 import Experience from "../r3f/Experience";
 
+import * as THREE from "three";
+
 type ThreeSceneProps = {
   className?: string;
 };
@@ -41,7 +43,14 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       {/* ? Outside <Canvas>: the panel is DOM, only three objects go inside. */}
       <Leva hidden={!IS_DEBUG} />
 
-      <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
+      <Canvas
+        className={`three-scene ${className}`}
+        camera={CAMERA_CONFIG}
+        gl={{
+          toneMapping: THREE.CineonToneMapping,
+          outputColorSpace: THREE.SRGBColorSpace,
+        }}
+      >
         <Experience />
       </Canvas>
     </>
