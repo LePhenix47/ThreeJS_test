@@ -3,7 +3,10 @@ import { useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Leva } from "leva";
+import { ErrorBoundary } from "react-error-boundary";
 
+import FrameLoopWatchdog from "@/components/r3f/FrameLoopWatchdog/FrameLoopWatchdog";
+import SceneErrorFallback from "@/components/SceneErrorFallback/SceneErrorFallback";
 import { useLoadingActions } from "@/stores/useLoadingStore";
 
 import "./ThreeScene.scss";
@@ -40,9 +43,12 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
       {/* ? Outside <Canvas>: the panel is DOM, only three objects go inside. */}
       <Leva hidden={!IS_DEBUG} />
 
-      <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
-        <Experience />
-      </Canvas>
+      <ErrorBoundary FallbackComponent={SceneErrorFallback}>
+        <Canvas className={`three-scene ${className}`} camera={CAMERA_CONFIG}>
+          <FrameLoopWatchdog />
+          <Experience />
+        </Canvas>
+      </ErrorBoundary>
     </>
   );
 }
