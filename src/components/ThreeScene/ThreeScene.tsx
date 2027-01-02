@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
@@ -35,6 +35,14 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
   const { active, progress } = useProgress();
   const { setLoading, setProgress } = useLoadingActions();
 
+  const canvasWrapperRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasWrapperRef.current;
+    if (!canvas) return;
+    console.log(canvas.parentElement, canvas.closest(".three-scene"));
+  }, []);
+
   // ? Mirrors the loading state into the store, so <LoadingSpinner /> outside the canvas sees it.
   useEffect(() => {
     setLoading(active);
@@ -48,6 +56,7 @@ function ThreeScene({ className = "" }: ThreeSceneProps) {
 
       <ErrorBoundary FallbackComponent={SceneErrorFallback}>
         <Canvas
+          ref={canvasWrapperRef}
           dpr={[1, 2]}
           className={`three-scene ${className}`}
           camera={CAMERA_CONFIG}
