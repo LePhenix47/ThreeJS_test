@@ -3,14 +3,21 @@ import { useEffect, useState } from "react";
 import { folder, useControls } from "leva";
 import { BlenderFog, readViewportColorVariable } from "three-blender-controls";
 import type { FogFalloff } from "three-blender-controls";
-import { BlenderViewport, type BlenderViewportImpl } from "three-blender-controls/r3f";
+import {
+  BlenderViewport,
+  type BlenderViewportImpl,
+} from "three-blender-controls/r3f";
 
 import { usePersistentSchema } from "@/hooks/usePersistentSchema";
 import { useHelpersControls } from "./useHelpersControls";
 
 const GUI_STORAGE_KEY = "environment-gui-state";
 
-const FOG_FALLOFFS = ["quadratic", "linear", "inverseQuadratic"] satisfies FogFalloff[];
+const FOG_FALLOFFS = [
+  "quadratic",
+  "linear",
+  "inverseQuadratic",
+] satisfies FogFalloff[];
 const FOG_START_RANGE = { min: 0, max: 50, step: 0.1 } as const;
 const FOG_DEPTH_RANGE = { min: 0.1, max: 100, step: 0.1 } as const;
 
@@ -27,7 +34,10 @@ function SceneEnvironment() {
 
   const guiSchema = usePersistentSchema(GUI_STORAGE_KEY, {
     // ? Same default as the lib's background: the --bc-viewport-color CSS variable.
-    environmentColor: { value: readViewportColorVariable(), label: "Renderer clear color" },
+    environmentColor: {
+      value: readViewportColorVariable(),
+      label: "Renderer clear color",
+    },
     Fog: folder({
       // ? Like Blender's mist, which takes the world color.
       fogMatchesClearColor: { value: true, label: "Match clear color" },
@@ -37,14 +47,32 @@ function SceneEnvironment() {
         // ? Hidden while the fog follows the clear color, leva can't disable an input on the fly.
         render: (get) => !get("Environment.Fog.fogMatchesClearColor"),
       },
-      fogStart: { value: fogDefaults.start as number, ...FOG_START_RANGE, label: "Start" },
-      fogDepth: { value: fogDefaults.depth as number, ...FOG_DEPTH_RANGE, label: "Depth" },
-      fogFalloff: { value: fogDefaults.falloff as FogFalloff, options: FOG_FALLOFFS, label: "Falloff" },
+      fogStart: {
+        value: fogDefaults.start,
+        ...FOG_START_RANGE,
+        label: "Start",
+      },
+      fogDepth: {
+        value: fogDefaults.depth,
+        ...FOG_DEPTH_RANGE,
+        label: "Depth",
+      },
+      fogFalloff: {
+        value: fogDefaults.falloff,
+        options: FOG_FALLOFFS,
+        label: "Falloff",
+      },
     }),
   });
 
-  const { environmentColor, fogMatchesClearColor, fogColor, fogStart, fogDepth, fogFalloff } =
-    useControls("Environment", guiSchema, { collapsed: true });
+  const {
+    environmentColor,
+    fogMatchesClearColor,
+    fogColor,
+    fogStart,
+    fogDepth,
+    fogFalloff,
+  } = useControls("Environment", guiSchema, { collapsed: true });
 
   const { gridVisible, axesVisible, viewportProps } = useHelpersControls();
 
