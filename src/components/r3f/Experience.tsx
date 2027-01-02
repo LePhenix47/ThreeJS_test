@@ -10,7 +10,7 @@ import { useThree, useFrame } from "@react-three/fiber";
 import CustomObject from "./CustomObject/CustomObject";
 
 function Experience() {
-  const three = useThree();
+  const canvasWrapper = useThree(({ gl }) => gl.domElement.parentElement);
 
   const [hasActiveSphere, setHasActiveSphere] = useState(false);
 
@@ -32,11 +32,9 @@ function Experience() {
     <>
       <PersistentBlenderControls resetPosition={CAMERA_CONFIG.position} />
       <SceneEnvironment />
-      <ViewGizmo />
+      <ViewGizmo container={canvasWrapper || undefined} />;
       <Lights />
-
       <CustomObject />
-
       <group ref={groupRef}>
         <mesh rotation-x={0} position={[4, 0.5, 0]} ref={cubeMeshRef}>
           <boxGeometry args={[1, 1, 1]} />
