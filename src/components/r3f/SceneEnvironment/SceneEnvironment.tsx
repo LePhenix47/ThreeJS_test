@@ -9,7 +9,7 @@ import {
 } from "three-blender-controls/r3f";
 
 import { usePersistentSchema } from "@/hooks/usePersistentSchema";
-import { useHelpersControls } from "./useHelpersControls";
+import { useHelpersControls } from "@/hooks/r3f/useHelpersControls";
 
 const GUI_STORAGE_KEY = "environment-gui-state";
 
